@@ -313,6 +313,7 @@ function logout(selectedProfile=''){
   workspaceSignedIn=false;
   sessionStorage.removeItem('abh-session');
   sessionStorage.removeItem(profileSessionKey);
+  sessionStorage.removeItem(sharedPortalSession);
   signedInProfile='';
   toggleTeamChat(false);
   document.getElementById('teamChatMessage').value='';
@@ -1564,6 +1565,9 @@ function profileDisplayName(account){
 }
 
 const demoProfilePassword='12345';
+const sharedPortalSession='abh-demo-portal-session-v1';
+function demoAdminAccount(accounts){let account=Object.values(accounts).find(a=>a.role==='super');if(!account){account={profileId:id(),name:'admin',role:'super'};initializePersonnelDemo();db.personnelProfiles=[{id:account.profileId,name:'admin',category:'Project Leader',position:'Super Administrator',duties:'Local demo workspace access.'},...db.personnelProfiles]}if(!account.revision){account={...account,revision:id()};accounts[account.profileId]=account;localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(profileAccountsKey,JSON.stringify(accounts))}return account}
+function startDemoAdmin(){const account=demoAdminAccount(profileAccounts());sessionStorage.setItem(profileSessionKey,JSON.stringify({profileId:account.profileId,revision:account.revision,demo:true}));sessionStorage.setItem(sharedPortalSession,'admin');signedInProfile=account.profileId;role=account.role;start()}
 
 function availableDemoProfiles(accounts){
   initializePersonnelDemo();
@@ -1582,8 +1586,8 @@ function renderProfileLogin(selected=''){
   const controls=document.getElementById('profileLoginControls');
   document.getElementById('loginHeading').textContent=setup?'Set up Super Administrator':'Sign in to your profile';
   controls.innerHTML=(setup?
-    `<label class="field"><span>Full name</span><input class="input" name="name" maxlength="100" autocomplete="name" required></label>`:
-    `<label class="field"><span>Member profile</span><select name="profileId">${profiles.map(entry=>`<option value="${esc(entry.profileId)}" ${entry.profileId===selected?'selected':''}>${esc(profileDisplayName(entry))} · ${esc(workspaceRoles[entry.role])}</option>`).join('')}</select></label>`)+
+    `<label class="field"><span>Username or name for new profile</span><input class="input" name="name" value="admin" maxlength="100" autocomplete="username" required></label>`:
+    `<label class="field"><span>Member profile</span><select name="profileId"><option value="__abh_demo_admin__" ${selected?'':'selected'}>admin · Demo administrator</option>${profiles.map(entry=>`<option value="${esc(entry.profileId)}" ${entry.profileId===selected?'selected':''}>${esc(profileDisplayName(entry))} · ${esc(workspaceRoles[entry.role])}</option>`).join('')}</select></label>`)+
     '<label class="field"><span>Demo password</span><input type="password" class="input" name="password" inputmode="numeric" autocomplete="current-password" required></label>';
   document.getElementById('profileLoginSubmit').textContent=setup?'Create Super Administrator':'Sign in';
   document.getElementById('loginError').textContent='';
@@ -1597,6 +1601,7 @@ function signInProfile(event){
   try{
     const values=new FormData(form);
     if(values.get('password')!==demoProfilePassword)throw Error('Incorrect demo password.');
+    if(values.get('profileId')==='__abh_demo_admin__'||String(values.get('name')||'').trim().toLowerCase()==='admin'){startDemoAdmin();form.reset();return}
     const accounts=profileAccounts();
     const profiles=availableDemoProfiles(accounts);
     const setup=!Object.values(accounts).some(account=>account.role==='super');
@@ -1644,7 +1649,7 @@ function restoreProfileSession(){
       signedInProfile=account.profileId;
       role=account.role;
       start();
-    }else renderProfileLogin();
+    }else if(sessionStorage.getItem(sharedPortalSession)==='admin'){startDemoAdmin()}else renderProfileLogin();
   }catch(error){
     document.getElementById('loginError').textContent='Unable to load profiles: '+error.message;
   }
@@ -1673,4 +1678,5 @@ function enhanceAbhUI(root=document){root.querySelectorAll('[data-abh-icon]:not(
 let abhUIQueued=false;new MutationObserver(()=>{if(!abhUIQueued){abhUIQueued=true;requestAnimationFrame(()=>{abhUIQueued=false;enhanceAbhUI()})}}).observe(document.body,{childList:true,subtree:true});enhanceAbhUI();
 
 restoreProfileSession();
+window.addEventListener('pageshow',event=>{if(event.persisted&&workspaceSignedIn&&!sessionStorage.getItem(profileSessionKey))logout()});
 </script></body></html>
