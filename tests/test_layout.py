@@ -66,3 +66,23 @@ class LayoutTests(unittest.TestCase):
                 page.click("#reportShortcut")
                 expect(page.locator("#main")).to_contain_text("Phase 2 accomplishment report")
                 self.assert_fits(page)
+
+    def test_dashboard_alignment_and_progress(self):
+        admin = self.login(1440, "admin")
+        tech = self.login(1440, "technical")
+        for width in (1440, 1024, 768, 390):
+            with self.subTest(width=width):
+                for page in (admin, tech):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    expect(page.locator(".dashboard-hero h1")).to_have_text("Project overview")
+                    expect(page.locator(".hero-actions button")).to_have_count(3)
+                    self.assert_fits(page)
+                for selector in (".dashboard-hero", ".metrics .metric"):
+                    reference = admin.locator(selector).first.bounding_box()
+                    actual = tech.locator(selector).first.bounding_box()
+                    for key in ("x", "width", "y"):
+                        self.assertAlmostEqual(reference[key], actual[key], delta=5, msg=selector)
+        chart = tech.locator("#dashboardProgress [data-category]").first
+        category = chart.get_attribute("data-category")
+        chart.click()
+        expect(tech.locator("#phaseCategory")).to_have_value(category)
