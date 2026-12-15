@@ -327,7 +327,7 @@ body,.content{background:var(--bg);font-family:Inter,system-ui,sans-serif}
 <div id="profileLoginControls"></div><div id="loginError" class="hint" role="alert" style="color:var(--red);min-height:20px"></div>
 <button id="profileLoginSubmit" class="btn primary wide" type="submit">Sign in</button>
 <p class="hint"><span class="local-dot"></span> Local prototype · Shared demo password: <strong>12345</strong>. Do not enter confidential records.</p><nav class="portal-switch login-switch" aria-label="Switch workspace"><a href="index.html">Portal home</a><span aria-current="page">Administrative portal</span><a href="technical.html">Technical portal</a></nav></form></div></section>
-<div class="shell hidden" id="appShell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark" data-abh-icon="sprout"></div><div><b>Regional Agribusiness<br>Hub</b><span>FIELD & OFFICE</span></div></div><nav class="nav" id="sidebarNav" aria-label="Main navigation"></nav><div class="sidebar-footer"><div class="sidebar-status"><span class="local-dot"></span><div><strong>Local workspace</strong><br><span id="storeInfo">Data stays in this browser</span></div></div><small>RAISE PROGRAM · ABH</small></div></aside><div class="content"><header class="topbar"><div style="display:flex;gap:12px;align-items:center"><button class="btn line mobile-toggle" onclick="toggleSidebar()" aria-label="Menu" aria-controls="sidebar" aria-expanded="false" data-abh-icon="menu"></button><div><b id="topTitle">Dashboard</b><small id="topSubtitle">Regional Agribusiness Hub</small></div></div><div class="top-actions"><button type="button" class="btn line search-launch" onclick="openModuleSearch()" aria-label="Search modules"><span data-abh-icon="search"></span><span class="search-label">Find a module</span><kbd>Ctrl K</kbd></button><span class="pill" id="rolePill">Administrator</span><span class="hint" id="todayLabel"></span><div class="avatar" id="roleAvatar">A</div><button type="button" class="btn line sm" onclick="switchProfile()">Switch account</button><button type="button" class="btn line sm" onclick="logout()">Log out</button></div></header><nav class="portal-switch" aria-label="Switch workspace"><a href="index.html">Portal home</a><span aria-current="page">Administrative portal</span><a href="technical.html">Technical portal</a></nav><main class="main" id="mainContent" tabindex="-1"></main></div></div><aside id="teamChat" hidden>
+<div class="shell hidden" id="appShell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark" data-abh-icon="sprout"></div><div><b>Regional Agribusiness<br>Hub</b><span>FIELD & OFFICE</span></div></div><nav class="nav" id="sidebarNav" aria-label="Main navigation"></nav><div class="sidebar-footer"><div class="sidebar-status"><span class="local-dot"></span><div><strong>Local workspace</strong><br><span id="storeInfo">Data stays in this browser</span></div></div><small>RAISE PROGRAM · ABH</small></div></aside><div class="content"><header class="topbar"><div style="display:flex;gap:12px;align-items:center"><button class="btn line mobile-toggle" onclick="toggleSidebar()" aria-label="Menu" aria-controls="sidebar" aria-expanded="false" data-abh-icon="menu"></button><div><b id="topTitle">Dashboard</b><small id="topSubtitle">Regional Agribusiness Hub</small></div></div><div class="top-actions"><button type="button" class="btn line search-launch" onclick="openModuleSearch()" aria-label="Search modules"><span data-abh-icon="search"></span><span class="search-label">Find a module</span><kbd>Ctrl K</kbd></button><span class="pill" id="rolePill">Administrator</span><span class="hint" id="todayLabel"></span><div class="avatar" id="roleAvatar">A</div><button type="button" class="btn line sm" onclick="switchProfile()">Switch account</button><button type="button" class="btn line sm" onclick="logout()">Log out</button></div></header><nav class="portal-switch" aria-label="Switch workspace"><a href="index.html">Portal home</a><span aria-current="page">Administrative portal</span><a href="technical.html">Technical portal</a></nav><div id="teamCalendar" data-portal="admin"></div><main class="main" id="mainContent" tabindex="-1"></main></div></div><aside id="teamChat" hidden>
   <section id="teamChatPanel" aria-label="Team chat" hidden>
     <header><strong>Team chat</strong><button class="btn sm line" type="button" onclick="toggleTeamChat(false)" aria-label="Close chat">×</button></header>
     <div id="teamChatMessages" role="log" aria-live="polite"></div>
@@ -404,6 +404,7 @@ function restoreWorkspaceSnapshot(raw){
 }
 function persistWorkspace(next){
   restoreWorkspaceSnapshot(JSON.stringify(validateWorkspace(next)));
+  window.dispatchEvent(new Event('abh-saved'));
   return true;
 }
 function save(){
@@ -464,6 +465,7 @@ function switchProfile(){
   document.querySelector('#profileLoginControls select')?.focus();
 }
 function logout(selectedProfile=''){
+  window.dispatchEvent(new Event('abh-logout'));
   workspaceSignedIn=false;
   sessionStorage.removeItem('abh-session');
   sessionStorage.removeItem(profileSessionKey);
@@ -600,7 +602,15 @@ function technicalSchedule(){
     return [];
   }
 }
+function teamSchedule(){
+  return (window.abhTeamRows?.()||[]).map(r=>({
+    cloud:true,kind:r.type==='Travel'?'travel':'event',date:r.start,end:r.end,
+    title:r.title,lead:r.owner,status:r.status,time:r.time,notes:r.where,
+    label:'Team · '+r.origin+' · '+r.label
+  }));
+}
 function technicalLink(r){
+  if(r.cloud)return '<span class="pill">Team</span>';
   const hash=new URLSearchParams({kind:r.kind,id:r.id});
   return `<a class="btn sm line" href="technical.html#${esc(hash.toString())}">Open Technical</a>`;
 }
@@ -631,7 +641,7 @@ function plannerContent(){
     if(!activityByDay.has(activity.date))activityByDay.set(activity.date,[]);
     activityByDay.get(activity.date).push(activity);
   }
-  const shared=technicalSchedule();
+  const shared=technicalSchedule().concat(teamSchedule());
   for(const entry of shared){
     if(entry.kind==='travel')continue;
     if(!activityByDay.has(entry.date))activityByDay.set(entry.date,[]);
@@ -672,7 +682,7 @@ function plannerContent(){
   const agenda=week.filter(key=>activityByDay.has(key)||holidayByDay.has(key)).map(key=>{
     const holidays=(holidayByDay.get(key)||[]).map(holiday=>`<li class="planner-entry holiday"><strong>${esc(holiday.title)}</strong><small>${holiday.source?`<a href="${holiday.source}" target="_blank" rel="noopener noreferrer">${plannerHolidayTypes[holiday.type]}</a>`:`${plannerHolidayTypes[holiday.type]} · provisional`}</small></li>`);
     const activities=[...(activityByDay.get(key)||[])].sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(activity=>
-      `<li class="planner-entry activity"><div><strong>${esc(activity.title)}</strong><small>${activity.technical?'Technical · '+esc(activity.label)+' · ':''}${esc(activity.time||'No time set')}${activity.lead?' · '+esc(activity.lead):''}${activity.status?' · '+esc(activity.status):''}</small>${activity.notes?`<p>${esc(activity.notes)}</p>`:''}</div>${activity.technical?technicalLink(activity):`<button type="button" class="btn sm line" data-activity-id="${esc(activity.id)}" onclick="edit('activity',this.dataset.activityId)">Edit</button>`}</li>`);
+      `<li class="planner-entry activity"><div><strong>${esc(activity.title)}</strong><small>${activity.technical?(activity.cloud?'':'Technical · ')+esc(activity.label)+' · ':''}${esc(activity.time||'No time set')}${activity.lead?' · '+esc(activity.lead):''}${activity.status?' · '+esc(activity.status):''}</small>${activity.notes?`<p>${esc(activity.notes)}</p>`:''}</div>${activity.technical?technicalLink(activity):`<button type="button" class="btn sm line" data-activity-id="${esc(activity.id)}" onclick="edit('activity',this.dataset.activityId)">Edit</button>`}</li>`);
     return `<div class="planner-agenda-day"><h4>${plannerDateLabel.format(plannerDate(key))}</h4><ul>${[...holidays,...activities].join('')}</ul></div>`;
   }).join('');
   const note=month.getUTCFullYear()>2027?'Recurring holidays are provisional. Additional dates depend on annual proclamations.':month.getUTCFullYear()===2027?'2027 Eid dates await separate proclamations.':'National holidays follow Proclamation No. 1006 and the separate Eid proclamations.';
@@ -987,13 +997,13 @@ function renderDashboard(){
   <div class="dashboard-lower">${renderDashboardExpenseClasses(years)}${renderDashboardActivities()}</div>`;
 }
 function projectActivities(){
-  const linked=technicalSchedule().filter(r=>r.kind!=='travel').map(r=>({...r,technical:true}));
+  const linked=technicalSchedule().concat(teamSchedule()).filter(r=>r.kind!=='travel').map(r=>({...r,technical:true}));
   return db.activity.concat(linked);
 }
 function projectRows(){
   const rows=projectActivities().filter(a=>matches(a.title,a.lead,a.status,a.label,a.notes)).map(a=>
     `<tr><td>${day(a.date)}</td><td><b>${esc(a.title)}</b>
-    ${a.technical?`<div class="hint">Technical · ${esc(a.label)}</div>`:''}
+    ${a.technical?`<div class="hint">${a.cloud?'':'Technical · '}${esc(a.label)}</div>`:''}
     <div class="hint">${esc(a.notes)}</div></td><td>${esc(a.lead)}</td><td>${stat(a.status)}</td>
     <td>${a.technical?technicalLink(a):acts('activity',a)}</td></tr>`).join('');
   return (scheduleWarning?'<p class="notice warn">'+scheduleWarning+'</p>':'')+
@@ -2116,4 +2126,4 @@ if(workspaceLocked){
   document.getElementById('loginScreen').replaceChildren(home);
 }else restoreProfileSession();
 window.addEventListener('pageshow',event=>{if(event.persisted&&workspaceSignedIn&&!sessionStorage.getItem(profileSessionKey))logout()});
-</script></body></html>
+</script><script src="supabase-config.js"></script><script src="team-calendar.js"></script></body></html>

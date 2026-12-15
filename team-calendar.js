@@ -1,0 +1,212 @@
+// Each page keeps its own short-lived team session in memory. A demo login
+// alone cannot read or publish anything on Supabase.
+(() => {
+  'use strict';
+  const config = window.abhSupabase;
+  const host = document.getElementById('teamCalendar');
+  if (!host || !config?.url || !config.publishableKey) return;
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(config.url) ||
+      !/^sb_publishable_[\w-]+$/.test(config.publishableKey)) {
+    host.textContent = 'Check Supabase public configuration.';
+    return;
+  }
+  const portal = host.dataset.portal;
+  const base = config.url.replace(/\/$/, '');
+  const endpoint = '/rest/v1/abh_schedules';
+  const types = ['Event','Deadline','Travel','Activity','Follow-up','Output'];
+  let session, syncing = false, busy = false, version, lastSent, timer, previous = '';
+  let remote = [];
+  let generation = 0;
+  const deviceKey = 'abh-team-device-v1';
+  const currentDevice = () => {
+    if (!localStorage.getItem(deviceKey)) localStorage.setItem(deviceKey, crypto.randomUUID());
+    return localStorage.getItem(deviceKey);
+  };
+
+  host.innerHTML = `
+    <details style="padding:12px 3%;background:#edf5ef;color:#103f35;font-size:14px">
+      <summary style="cursor:pointer;font-weight:650">Team calendar · <span id="teamStatus" role="status">Sign in to Supabase</span></summary>
+      <form id="teamLogin" method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px">
+        <label>Team email<input class="input" type="email" autocomplete="username" required></label>
+        <label>Team password<input class="input" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary" type="submit">Connect</button>
+      </form>
+      <div id="teamActions" hidden>
+        <p>Team entries are read-only. Sharing publishes this portal’s schedule, including names, titles, dates, times, places and statuses. Changes sync while sharing is active in this tab. Signing out stops updates and leaves the published schedule online.</p>
+        <button type="button" class="btn primary" id="teamShare">Share schedule</button>
+        <button type="button" class="btn" id="teamRefresh">Refresh</button>
+        <button type="button" class="btn" id="teamRemove">Unpublish my schedule</button>
+        <button type="button" class="btn" id="teamExit">Disconnect</button>
+      </div>
+    </details>`;
+  const ui = name => host.querySelector('#team'+name);
+  const status = message => { ui('Status').textContent = message; };
+  function display() {
+    // Inline display overrides older portal form styles.
+    ui('Login').style.display = session ? 'none' : 'flex';
+    ui('Actions').hidden = !session;
+    ui('Share').disabled = busy || syncing || !session?.verified || session.otherDevice;
+    ui('Remove').disabled = busy || !version;
+    ui('Refresh').disabled = busy;
+    ui('Login').querySelector('button').disabled = busy;
+  }
+  function reset(message) {
+    const previouslyVisible = remote.length>0;
+    generation++;
+    clearInterval(timer);
+    syncing = false;
+    session = version = lastSent = undefined;
+    previous = '';
+    remote = [];
+    ui('Login').reset();
+    display();
+    status(message);
+    if (previouslyVisible) refreshLinkedSchedule();
+  }
+  async function request(path, method='GET', body, auth=session) {
+    const headers = {apikey: config.publishableKey, 'Content-Type':'application/json'};
+    if (auth) headers.Authorization = 'Bearer ' + auth.access_token;
+    if (method !== 'GET') headers.Prefer = 'return=representation';
+    const response = await fetch(base+path, {
+      method, headers, body:JSON.stringify(body), credentials:'omit',
+      cache:'no-store', redirect:'error', signal:AbortSignal.timeout(15000)
+    });
+    if (auth && session !== auth) throw Error('Disconnected.');
+    if (response.status === 401) {
+      reset('Session expired. Sign in again.');
+      throw Error('Sign in again.');
+    }
+    if (!response.ok) throw Error(path.startsWith('/auth/') ? 'Team sign-in failed.' :
+      response.status === 409 ? 'Schedule already exists. Refresh before sharing.' :
+      'Supabase request failed. Check project setup and membership.');
+    return response.status === 204 ? null : response.json();
+  }
+  // Explicit field allowlist for both incoming records and outgoing schedules.
+  function scheduleRow(row) {
+    const valid = v => typeof v==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+      Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
+    if (!valid(row?.start) || !valid(row.end) || row.end<row.start ||
+        !types.includes(row.type) || typeof row.title!=='string') throw Error('Invalid calendar record.');
+    const clean = {start:row.start, end:row.end, type:row.type};
+    for (const field of ['title','owner','status','where','time','label']) {
+      clean[field] = typeof row[field]==='string' ? row[field] : '';
+    }
+    return clean;
+  }
+  function localRows() {
+    if (portal === 'technical') {
+      if (storageError || localStorage.getItem(KEY)!==savedSnapshot) throw Error('Reload the latest local records first.');
+      return scheduleItems(false).map(scheduleRow);
+    }
+    checkWorkspaceVersion();
+    const activities = db.activity.filter(r=>!r.sample).map(r=>({
+      start:r.date,end:r.date,type:'Event',title:r.title,owner:r.lead,time:r.time,
+      status:r.status,label:'Project activity'
+    }));
+    const trips = db.travels.filter(r=>!r.sample && r.status!=='Cancelled').map(r=>({
+      start:r.depart,end:r.return||r.depart,type:'Travel',title:r.orderNumber||'Travel order',
+      owner:r.person,where:r.destination,status:r.status,label:'Travel order'
+    }));
+    return activities.concat(trips).map(scheduleRow);
+  }
+  const ownPath = () => endpoint+'?owner_id=eq.'+session.user.id+'&portal=eq.'+portal+'&revision=eq.'+version;
+  async function update(action) {
+    if (!session || busy) return;
+    const active = session;
+    busy = true;
+    display();
+    try {
+      if (action==='remove' && version && confirm('Remove your published '+portal+' schedule from Supabase? Local records stay on this device.')) {
+        syncing = false;
+        const result = await request(ownPath(),'DELETE');
+        if (result.length!==1) throw Error('Schedule changed. Refresh before removing.');
+        version = lastSent = undefined;
+      }
+      if (action==='share' || syncing) {
+        const entries = localRows();
+        const serialized = JSON.stringify(entries);
+        if (action==='share') {
+          if (!confirm('Share all '+entries.length+' schedule entries from this portal with approved team members? This replaces your published schedule for this portal and enables automatic updates in this tab.')) return;
+          syncing = true;
+        }
+        if (serialized!==lastSent) {
+          const result = version
+            ? await request(ownPath(),'PATCH',{entries,revision:crypto.randomUUID()})
+            : await request(endpoint,'POST',{entries,portal,device:currentDevice()});
+          if (result.length!==1) throw Error('Schedule changed elsewhere. Refresh and review before sharing again.');
+          version = result[0].revision;
+          lastSent = serialized;
+        }
+      }
+      const member = await request('/rest/v1/abh_members?select=user_id');
+      if (!member.some(m=>m.user_id===active.user.id)) {
+        reset('This account has no project membership.');
+        return;
+      }
+      const rows = await request(endpoint+'?select=owner_id,portal,revision,device,entries&order=owner_id,portal');
+      if (session!==active) return;
+      active.verified = true;
+      const mine = rows.find(r=>r.owner_id===active.user.id && r.portal===portal);
+      if (syncing && version!==mine?.revision) throw Error('Published schedule changed. Review before sharing.');
+      version = mine?.revision;
+      const device = currentDevice();
+      const next = rows.filter(r=>r.device!==device).flatMap(r=>r.entries.map(item=>({
+        ...scheduleRow(item),cloud:true,origin:r.portal==='admin'?'Admin':'Technical'
+      })));
+      const signature = JSON.stringify(next);
+      if (signature!==previous) {
+        remote = next;
+        previous = signature;
+        refreshLinkedSchedule();
+      }
+      status((syncing?'Sharing':'Viewing')+' · '+remote.length+' team entries');
+      ui('Share').textContent = mine && mine.device!==device ? 'Published from another device' : 'Share schedule';
+      active.otherDevice = !!mine && mine.device!==device;
+    } catch (error) {
+      if (session!==active) return;
+      syncing = false;
+      lastSent = undefined;
+      active.verified = false;
+      if (remote.length) {
+        remote = [];
+        previous = '';
+        refreshLinkedSchedule();
+      }
+      status('Sync paused. '+error.message);
+    } finally {
+      busy = false;
+      display();
+    }
+  }
+  ui('Login').onsubmit = async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    display();
+    const attempt = generation;
+    const [email,password] = ui('Login').querySelectorAll('input');
+    try {
+      const data = await request('/auth/v1/token?grant_type=password','POST',{email:email.value.trim(),password:password.value});
+      if (attempt!==generation) return;
+      if (!data?.user?.id || !data.access_token) throw Error('Sign-in failed.');
+      session = {access_token:data.access_token,user:data.user};
+      ui('Login').reset();
+      timer = setInterval(()=>update('refresh'),30000);
+    } catch(error) {
+      status(error.message);
+    } finally { busy = false; display(); }
+    await update('refresh');
+  };
+  ui('Share').onclick = ()=>update('share');
+  ui('Refresh').onclick = ()=>update('refresh');
+  ui('Remove').onclick = ()=>update('remove');
+  ui('Exit').onclick = () => {
+    if (session) request('/auth/v1/logout?scope=local','POST',{}).catch(()=>{});
+    reset('Disconnected');
+  };
+  window.abhTeamRows = () => remote;
+  window.addEventListener('abh-saved',()=>{if(syncing)setTimeout(()=>update('refresh'),250)});
+  window.addEventListener('abh-logout',()=>ui('Exit').click());
+  window.addEventListener('pagehide',()=>reset('Sign in to Supabase'));
+  display();
+})();

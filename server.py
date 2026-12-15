@@ -101,12 +101,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
         self.log_message("%s %s", self.command, code)
 
-    def reply(self, status, data=b"", *, location=None, token=None):
+    def reply(self, status, data=b"", *, location=None, token=None, javascript=False):
         html = isinstance(data, bytes)
         if not html:
             data = json.dumps(data).encode()
         self.send_response(status)
-        self.send_header("Content-Type", ("text/html" if html else "application/json") + "; charset=utf-8")
+        self.send_header("Content-Type", ("text/javascript" if javascript else "text/html" if html else "application/json") + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -146,6 +146,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"authenticated": active})
         if path == "/":
             path = "/index.html"
+        if active and path in ("/supabase-config.js", "/team-calendar.js"):
+            asset = ROOT / path[1:]
+            if asset.is_file() and not asset.is_symlink():
+                return self.reply(200, asset.read_bytes(), javascript=True)
         page = PAGES.get(path)
         if not page or not page.is_file() or page.is_symlink():
             return self.reply(404)

@@ -46,3 +46,24 @@ Tests use temporary browser contexts and local servers. They prefer an installed
 Open both portals under the same site in the same browser profile. Administrative activities and travel orders appear in the Technical calendar. Technical events, deadlines, fieldwork, open partner follow-ups, verified outputs and trips appear in the Administrative planner. Linked activities are also searchable in the Administrative project activity tracker. Choose **Open Admin** or **Open Technical** to change the source record.
 
 Changes appear across open tabs. Entries stay in their originating workspace, including for backup and recovery. A planned trip and an official travel order are separate records even if their dates match. Sharing does not approve requests or create attendance, payroll or finance entries. Separate browsers and devices do not sync.
+
+## Supabase team calendar
+
+The optional team calendar uses a **dedicated Supabase project for one RAISE ABH team**. It stays disabled while `supabase-config.js` has empty settings. Existing browser records and the separate portal logins continue to work. The demo password has no database privileges.
+
+1. Create or select a project at https://supabase.com/dashboard. In SQL Editor, run [supabase/setup.sql](supabase/setup.sql) as the project owner. It creates two tables and enables row-level security. Keep the Data API enabled for the public schema.
+2. In Authentication, disable public signups for this team and create or invite each user. Each needs an email address and a password. Approve an existing account by running the SQL below in SQL Editor, substituting the individual's email. Confirm exactly one row was returned for a new member.
+
+   ```sql
+   insert into public.abh_members (user_id)
+   select id from auth.users where lower(email) = lower('member@example.org')
+   on conflict do nothing returning user_id;
+   ```
+
+3. From Connect or Project Settings copy the Project URL (https://PROJECTREF.supabase.co) and **publishable** key (sb_publishable_…) into the two empty strings in `supabase-config.js`. Commit only public configuration. Never add a secret key, service role, database password, or access token. The HTML and both JS files must be served from the same directory.
+4. Open either portal and expand **Team calendar**. Connect with the approved email and password. The team session is held in memory and ends locally on navigation or expiry. Sign in again in each portal as needed.
+5. Test with two approved users in separate browser profiles. Share a non-sensitive test event on one and click **Refresh** on the other. Check both calendars. The other member should see a read-only Team entry. Unpublish from the owner account and refresh to confirm removal.
+
+**Sharing scope.** Viewing downloads team schedules without uploading local records. Share schedule publishes all scheduling summaries from the current portal on this browser, then syncs changes while connected and sharing. The Technical schedule includes verified outputs, events, workplan deadlines, partner follow-ups, fieldwork and trips. Administrative sharing covers activities and travel orders. Check titles, people, venues and other schedule fields for sensitive information before sharing. All approved members can view every published schedule. Payroll, finance, private notes, supporting files, attendance and approval workflows stay local. Export both local backups separately.
+
+**Ownership.** Each member publishes from one browser profile per portal. Other devices can view that schedule. To move publication, back up the source device, unpublish that portal's schedule, restore the backup on the new device and share again. Unpublishing removes the cloud copy only. Disconnect stops synchronization and keeps the last published snapshot. Changes made offline are not sent until you share again. While connected the page checks for changes every 30 seconds. A conflict or network error pauses sharing. Refresh, review and share again. The database rejects anonymous access and writes to another member's schedule. Removing a membership also removes that member's published snapshots.

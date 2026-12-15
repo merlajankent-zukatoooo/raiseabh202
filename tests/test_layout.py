@@ -141,3 +141,70 @@ class LayoutTests(unittest.TestCase):
         tech.bring_to_front()
         tech.locator(".schedule-row").filter(has_text="Planning session").first.locator("a").click()
         expect(tech.locator("#recordForm [name=title]")).to_have_value("Planning session")
+
+    def test_team_calendar(self):
+        # Simulate Supabase Auth and PostgREST from two isolated browsers.
+        snapshots = []
+        def connect(role):
+            p = self.login(1440, role)
+            p.wait_for_selector("#teamCalendar", state="attached")
+            p.wait_for_load_state("load")
+            p.route("**/supabase-config.js", lambda route: route.fulfill(
+                content_type="text/javascript",
+                body="window.abhSupabase={url:'https://abcdefghijklmnopqrst.supabase.co',publishableKey:'sb_publishable_test'}"))
+            def api(route):
+                req = route.request
+                headers = {"Access-Control-Allow-Origin": self.origin,
+                           "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE",
+                           "Access-Control-Allow-Headers": "apikey,authorization,content-type,prefer"}
+                if req.method == "OPTIONS":
+                    return route.fulfill(status=204, headers=headers)
+                if "/auth/v1/token" in req.url:
+                    return route.fulfill(json={"access_token": "test", "user": {"id": role}}, headers=headers)
+                if req.headers.get("authorization") != "Bearer test":
+                    return route.fulfill(status=401, headers=headers)
+                if "abh_members" in req.url:
+                    return route.fulfill(json=[{"user_id":role}], headers=headers)
+                if req.method == "POST":
+                    snapshots.append(dict(req.post_data_json, owner_id=role, revision="test"))
+                    return route.fulfill(json=[snapshots[-1]], headers=headers)
+                elif req.method == "PATCH":
+                    if "revision=eq."+snapshots[0]["revision"] not in req.url:
+                        return route.fulfill(json=[], headers=headers)
+                    snapshots[0].update(req.post_data_json)
+                elif req.method == "DELETE":
+                    old = snapshots.pop()
+                    return route.fulfill(json=[old], headers=headers)
+                route.fulfill(json=snapshots, headers=headers)
+            p.route("https://abcdefghijklmnopqrst.supabase.co/**", api)
+            p.reload()
+            p.click("#teamCalendar summary")
+            p.fill("#teamLogin input[type=email]", role+"@example.org")
+            p.fill("#teamLogin input[type=password]", "test")
+            p.click("#teamLogin button")
+            expect(p.locator("#teamStatus")).to_contain_text("Viewing")
+            p.on("dialog", lambda dialog: dialog.accept())
+            return p
+        admin = connect("admin")
+        admin.evaluate("""()=>item(db.activity,{id:'x',title:'Cloud planning',date:plannerToday(),
+                        status:'Planned',notes:'Never upload',lead:'Team'})""")
+        self.assertFalse(snapshots)
+        admin.click("#teamShare")
+        expect(admin.locator("#teamStatus")).to_contain_text("Sharing")
+        self.assertNotIn("Never upload", str(snapshots))
+        tech = connect("technical")
+        expect(tech.locator(".week")).to_contain_text("Cloud planning")
+        self.assertEqual(tech.evaluate("db.events.length"), 0)
+        with admin.expect_response(lambda r: r.request.method == "PATCH"):
+            admin.evaluate("()=>{db.activity[0].title='Changed <xyz>';save()}")
+        tech.click("#teamRefresh")
+        expect(tech.locator(".week")).to_contain_text("Changed <xyz>")
+        tech.click("#teamShare")
+        expect(tech.locator("#teamStatus")).to_contain_text("Sharing")
+        self.assertEqual(snapshots[1]["entries"], [])
+        snapshots[0]["revision"] = "other-writer"
+        admin.evaluate("()=>{db.activity[0].title='Stale edit';save()}")
+        expect(admin.locator("#teamStatus")).to_contain_text("Sync paused")
+        self.assertEqual(snapshots[0]["entries"][0]["title"], "Changed <xyz>")
+        tech.click("#teamExit")
+        expect(tech.locator(".week")).not_to_contain_text("Changed <xyz>")
