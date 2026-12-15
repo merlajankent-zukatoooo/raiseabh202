@@ -251,7 +251,78 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-seri
 @media(max-width:1000px){.calendar-split{gap:0}}@media(max-width:650px){.page-head{padding-bottom:12px;margin-bottom:16px}.panel,.metric{border-radius:10px}.portal-switch{justify-content:center}.portal-switch a,.portal-switch [aria-current]{font-size:11px;min-height:44px;padding:6px 8px}.top,.topbar{box-shadow:none}}
 @media(prefers-reduced-motion:reduce){.btn:active{transform:none}}
 }
-</style></head><body>
+</style><style id="field-office">
+@media screen{
+:root{--green:#14604b;--dark:#103f35;--leaf:#14604b;--bg:#f6f7f2;--ink:#153e34;--muted:#536960;--border:#dce5de;--shadow:0 3px 10px #143c3007}
+body,.content{background:var(--bg);font-family:Inter,system-ui,sans-serif}
+.sidebar{background:#103f35;border:0}
+.brand-mark,.nav .nav-btn.active{background:#efbb56;color:#103f35}
+.brand span{color:#efbb56}
+.nav .nav-btn:hover:not(.active){background:#ffffff19}
+.nav .nav-section-toggle{background:transparent;color:#abd4c4;font:700 10px/1.3 system-ui;letter-spacing:1.2px;text-transform:uppercase;padding:9px 11px;min-height:34px}
+.nav .nav-section-toggle:hover{color:white;background:#ffffff12}
+.topbar{box-shadow:none}
+.portal-switch{background:white;border-top:1px solid #eff2ec;min-height:42px;padding-block:4px}
+.portal-switch [aria-current]{background:#e6f2ea;color:#103f35;box-shadow:none;border-color:transparent}
+.dashboard-hero{color:#103f35;background:#f8f1dc;border:1px solid #eae1c7;padding:26px 30px}
+.dashboard-hero .hero-kicker{color:#14604b;font-weight:750;letter-spacing:2px}
+.dashboard-hero h1{font:normal clamp(36px,3.5vw,54px)/1.1 Georgia,serif;letter-spacing:-1.5px}
+.dashboard-hero p{color:#405d50}
+.dashboard-hero .hero-actions .btn{color:#103f35;background:#fff;border:1px solid #dce1cf;border-radius:9px;font-size:12px;min-height:38px}
+.dashboard-hero .hero-actions .btn:first-child,.dashboard-hero .hero-actions .btn:hover,.btn.primary{background:#14604b;color:white;border-color:#14604b}
+.dashboard-hero .hero-actions .btn:first-child:hover,.btn.primary:hover{background:#103f35}
+.dashboard-hero .hero-fields{width:58%;height:100%;opacity:1}
+.dashboard-hero .hero-fields svg{width:100%;height:100%;max-height:none}
+.metric-icon{background:#e2f3eb;color:#14604b}
+.metric:nth-child(2) .metric-icon{background:#fff0cc;color:#875b10}
+.metric:nth-child(3) .metric-icon{background:#e4f1fa;color:#326084}
+.metric:nth-child(4) .metric-icon{background:#efebfa;color:#695493}
+.metric .mt{font-size:12px;color:#4c6359}
+.metric .mv{color:#103f35;letter-spacing:-.8px}
+.panel,.metric,.modal{background:white;border-radius:16px;box-shadow:var(--shadow)}
+.main .table-wrap{border-radius:12px}
+.main .table-wrap th{background:#edf4ef;color:#285849}
+.main .table-wrap tbody tr:hover{background:#f8f9f2}
+.field :is(input,select,textarea){border-radius:9px;border-color:#cfddd5}
+.field :is(input,select,textarea):focus{outline:2px solid #14604b;outline-offset:1px}
+.funding-head,.funding-label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.funding-head h3{margin:0}
+.funding-head select{width:auto;max-width:100%;border:1px solid var(--border);background:white;color:#103f35;border-radius:8px;font:600 13px system-ui;padding:7px 12px}
+.funding-chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:22px;margin-top:16px}
+.funding-label{color:#405d50;font-size:12px;flex-direction:column;align-items:flex-start;gap:6px}
+.funding-item{display:flex;flex-direction:column;justify-content:space-between}
+.funding-label strong{font-size:14px}
+.funding-label strong{font-variant-numeric:tabular-nums;color:#103f35}
+.funding-track{margin-top:9px;border-radius:8px;height:9px;background:#eef2ea;overflow:hidden}
+.funding-track span{display:block;height:100%;border-radius:8px;background:#14604b}
+.funding-item:nth-child(2) span{background:#efbb56}
+.funding-item:nth-child(3) span{background:#78a991}
+@media(max-width:1160px){
+.dashboard-hero .hero-fields{width:54%}
+.dashboard-hero .hero-actions{max-width:340px}
+}
+@media(max-width:900px){
+.dashboard-hero{padding:20px}
+.dashboard-hero .hero-fields{width:53%}
+.dashboard-hero .hero-actions{max-width:182px}
+.dashboard-hero .hero-actions .btn{width:100%;justify-content:flex-start}
+}
+@media(max-width:740px){
+.nav .nav-section-toggle{min-height:44px}
+.dashboard-hero{padding:17px 16px 116px}
+.dashboard-hero .hero-fields{width:100%;height:112px}
+.dashboard-hero .hero-actions{max-width:none;margin-top:12px}
+.dashboard-hero .hero-actions .btn{width:auto;flex:1 1 auto;justify-content:center;font-size:11px}
+.metric .mt{font-size:11px}
+.funding-chart{gap:14px}
+}
+@media(max-width:370px){
+.metrics{grid-template-columns:1fr}
+.metric .mv{margin-top:2px}
+}
+}
+</style>
+</head><body>
 <section class="login" id="loginScreen"><div class="login-art"><div class="login-brand"><span class="seal" data-abh-icon="sprout"></span><div><b>REGIONAL AGRIBUSINESS HUB</b><small>RAISE PROGRAM · NORTHERN MINDANAO</small></div></div><div class="login-copy"><span class="login-kicker">FIELD & OFFICE / OPERATIONS</span><h1>Growing ideas.<br><i>Delivering impact.</i></h1><p>A connected workspace for research, enterprise development and project administration.</p></div><div class="field-art" aria-hidden="true"><svg viewBox="0 0 800 330" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax slice" fill="none"><circle cx="594" cy="84" r="60" fill="#efcc79"/><path d="M0 184Q140 70 320 170T800 119V330H0Z" fill="#577a4c"/><path d="M0 212Q210 109 400 221T800 157V330H0Z" fill="#9dae6d"/><path d="M0 254Q210 178 410 247T800 207V330H0Z" fill="#d1bd79"/><path d="M0 330V278Q150 224 340 272T800 236V330Z" fill="#71894d"/><g stroke="#e0d2a0" stroke-width="2" opacity=".72"><path d="M100 330Q245 274 400 248M215 330Q330 280 420 249M355 330Q410 279 440 249M500 330Q480 278 462 249M640 330Q555 277 480 249M785 330Q650 272 498 249"/></g><g stroke="#c7d2a0" stroke-width="2" stroke-linecap="round"><path d="M79 270v-55m0 29q-24-5-27-22 23 0 27 22m0-13q22-5 26-22-22 0-26 22M693 248v-43m0 22q-18-5-22-17 19-2 22 17m0-9q20-4 22-18-17 0-22 18"/></g></svg></div><div class="login-art-footer"><span>Central Mindanao University</span><span>Local workspace</span></div></div><div class="login-form-wrap"><form class="login-form" id="loginForm"><span class="eyebrow">FIELD & OFFICE</span><h2 id="loginHeading">Member profiles</h2><p>Manage your project records from one organized workspace.</p>
 <div id="profileLoginControls"></div><div id="loginError" class="hint" role="alert" style="color:var(--red);min-height:20px"></div>
 <button id="profileLoginSubmit" class="btn primary wide" type="submit">Sign in</button>
@@ -348,7 +419,12 @@ function toast(msg,error=false){const r=document.getElementById('toastRoot');r.i
   const classes=document.getElementById('sidebar').classList;
   const open=classes.toggle('open',force ?? !classes.contains('open'));
   document.querySelector('.mobile-toggle').setAttribute('aria-expanded',String(open));
-  if(open) document.querySelector('#sidebarNav .nav-btn.active')?.focus();
+  if(open){
+    const active=document.querySelector('#sidebarNav .nav-btn.active');
+    const section=active?.closest('.nav-section');
+    if(section&&active.parentElement.hidden) toggleNavSection(section.querySelector('.nav-section-toggle'));
+    active?.focus();
+  }
 }
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&document.getElementById('sidebar').classList.contains('open')){
@@ -398,15 +474,12 @@ function logout(selectedProfile=''){
   renderProfileLogin(selectedProfile);
 }
 const pages=[['dashboard','Dashboard','▦','general'],['projects','Project Activities','◷','general'],['profiles','Personnel Profiles','♙','admin'],['staffLog','Staff Activity Log','◷','admin'],['attendance','DTR & Attendance','◫','admin'],['payroll','Payroll Calculator','₱','admin'],['supplies','Supplies Inventory','▤','common'],['equipment','Equipment Registry','▣','common'],['procurement','PPMP & Purchase Requests','☷','admin'],['trips','Travel Orders','➤','common'],['correspondence','Communications','✉','admin'],['submissions','Report Submissions','⇧','admin'],['finance','Financial Reports','◉','admin'],['templates','Forms & Templates','▧','admin'],['settings','Settings & Backup','⚙','admin'],['access','Document Access','✓','admin']];const navSections=[['Operations',['projects','trips']],['People',['profiles','staffLog','attendance','payroll']],['Resources',['supplies','equipment','procurement']],['Administration',['finance','correspondence','submissions','templates']],['Workspace settings',['settings','access']]];
-function renderNav(){const nav=document.getElementById('sidebarNav');const activePage=page==='statements'?'finance':page;const visible=pages.filter(([key])=>pageAllowed(key));const button=([key,title])=>`<button type="button" class="nav-btn${key===activePage?' active':''}" ${key===activePage?'aria-current="page"':''} onclick="navigate('${key}')"><span class="ico" aria-hidden="true">${abhIcon(key)}</span><span>${esc(title)}</span></button>`;nav.innerHTML=`<div class="nav-group">Workspace</div>${button(visible.find(x=>x[0]==='dashboard'))}`+navSections.map(([title,ids])=>{const entries=visible.filter(x=>ids.includes(x[0]));return entries.length?`<section class="nav-section"><div class="nav-group">${title}</div>${entries.map(button).join('')}</section>`:''}).join('');}
+function renderNav(){const nav=document.getElementById('sidebarNav');const activePage=page==='statements'?'finance':page;const visible=pages.filter(([key])=>pageAllowed(key));const button=([key,title])=>`<button type="button" class="nav-btn${key===activePage?' active':''}" ${key===activePage?'aria-current="page"':''} onclick="navigate('${key}')"><span class="ico" aria-hidden="true">${abhIcon(key)}</span><span>${esc(title)}</span></button>`;nav.innerHTML=`<div class="nav-group">Workspace</div>${button(visible.find(x=>x[0]==='dashboard'))}`+navSections.map(([title,ids])=>{const entries=visible.filter(x=>ids.includes(x[0]));return entries.length?`<section class="nav-section"><button type="button" class="nav-section-toggle" aria-expanded="true" aria-controls="nav-${ids[0]}" onclick="toggleNavSection(this)">${title}</button><div id="nav-${ids[0]}">${entries.map(button).join('')}</div></section>`:''}).join('');}
 
 function toggleNavSection(button){
   const expand=button.getAttribute('aria-expanded')==='false';
-  document.querySelectorAll('#sidebarNav .nav-section-toggle').forEach(toggle=>{
-    const expanded=toggle===button&&expand;
-    toggle.setAttribute('aria-expanded',String(expanded));
-    document.getElementById(toggle.getAttribute('aria-controls')).hidden=!expanded;
-  });
+  button.setAttribute('aria-expanded',String(expand));
+  document.getElementById(button.getAttribute('aria-controls')).hidden=!expand;
 }
 function navigate(p){if(!pageAllowed(p))return;page=p;query='';const menuToggle=document.querySelector('.mobile-toggle');
 const mobileMenuOpen=document.getElementById('sidebar').classList.contains('open')&&window.matchMedia('(max-width:740px)').matches;
@@ -822,6 +895,25 @@ function renderDashboardExpenseClasses(years){
   </section>`;
 }
 
+function fundingBars(data){
+  return data.classes.map(group=>{
+    const share=data.budget>0?100*group.budget/data.budget:0;
+    return `<div class="funding-item">
+      <div class="funding-label">${esc(group.name)}<strong>${fmt(group.budget)} · ${share.toFixed(1)}%</strong></div>
+      <div class="funding-track" aria-hidden="true"><span style="width:${Math.min(100,Math.max(0,share))}%"></span></div>
+    </div>`;
+  }).join('');
+}
+function fundingOverview(years){
+  return `<section class="panel" aria-labelledby="fundingTitle">
+    <div class="funding-head"><h3 id="fundingTitle">Budget allocation</h3>
+      <select aria-label="Allocation by project year" onchange="document.getElementById('fundingBars').innerHTML=fundingBars(approvedBudgetData(Number(this.value)))">
+        ${years.map((data,i)=>`<option value="${i}" ${i===selectedBudgetYear?'selected':''}>Year ${i+1} · ${fmt(data.budget)}</option>`).join('')}
+      </select>
+    </div>
+    <div id="fundingBars" class="funding-chart" aria-live="polite">${fundingBars(years[selectedBudgetYear])}</div>
+  </section>`;
+}
 function renderDashboard(){
   const years=approvedProjectYears.map((_,i)=>approvedBudgetData(i));
   const budget=sum(years,y=>y.budget);
@@ -833,6 +925,7 @@ function renderDashboard(){
     ${metric('Total Available Balance',fmt(budget-expenditure))}
     ${metric('% Utilization',utilization)}
   </div>
+  ${fundingOverview(years)}
   <section class="panel planner" id="abhPlanner" aria-labelledby="planner-heading">${plannerContent()}</section>
   <div class="dashboard-lower">${renderDashboardExpenseClasses(years)}${renderDashboardActivities()}</div>`;
 }
@@ -1891,7 +1984,32 @@ window.addEventListener('storage',event=>{
 // Field & Office: presentation utilities. No external dependencies.
 const abhIcons={sprout:'<path d="M12 21v-9m0 2C5 14 3 10 3 4c5 0 9 2 9 8m0 2c0-5 4-8 9-8 0 6-3 9-9 9M5 21h14"/>',dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',projects:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 4-4"/>',profiles:'<circle cx="10" cy="7" r="3"/><path d="M3 21v-3a7 7 0 0 1 14 0v3m1-17a3 3 0 0 1 0 6m4 11v-3a6 6 0 0 0-3-5"/>',staffLog:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h4"/>',attendance:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',payroll:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h4m4 0h2"/>',supplies:'<path d="m3 7 9-4 9 4v10l-9 4-9-4V7zm0 0 9 4 9-4m-9 4v10m-5-16 9 4"/>',equipment:'<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/>',procurement:'<path d="M3 3h2l3 12h11l2-9H6m4 9-1 3h10"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/>',trips:'<path d="m3 10 18-7-7 18-3-8-8-3zm8 3 5-5"/>',correspondence:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',submissions:'<path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',finance:'<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18m-5 5h5m-5 3h5M7 14h3"/>',templates:'<path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="m10 3 4 0 1 3 3 1 3 3v4l-3 1-1 3-3 3h-4l-1-3-3-1-3-3v-4l3-1 1-3z"/>',access:'<path d="m12 3 8 3v6c0 5-5 8-8 10-3-2-8-5-8-10V6zM8 12l3 3 5-5"/>',chart:'<path d="M3 3v18h18M7 16v-4m5 4V7m5 9V4"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',chat:'<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4zM7 8h10M7 12h7"/>',plus:'<path d="M12 5v14M5 12h14"/>',arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',edit:'<path d="m4 16 12-12 4 4L8 20H4zm10-10 4 4"/>',trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/>',print:'<path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>'};
 function abhIcon(name){return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${abhIcons[name]||abhIcons.templates}</svg>`}
-function abhDashboardHero(){const buttons=[['projects','Project activities'],['trips','Travel orders'],['finance','Financial reports']].filter(x=>pageAllowed(x[0]));return `<section class="dashboard-hero"><div class="hero-copy"><span class="hero-kicker">${abhIcon('sprout')} PROJECT OPERATIONS</span><h1>Project overview</h1><p>Research, enterprise development & administration</p><div class="hero-actions">${buttons.map(([key,label])=>`<button class="btn" onclick="navigate('${key}')">${abhIcon(key)} ${label} ${abhIcon('arrow')}</button>`).join('')}</div></div><div class="hero-fields" aria-hidden="true"><svg viewBox="0 0 300 180" fill="none"><circle cx="226" cy="45" r="30" fill="#ddbf76"/><path d="M0 128Q80 49 160 109T300 80V180H0Z" fill="#6a8752"/><path d="M0 148Q80 104 162 142T300 111V180H0Z" fill="#9dab70"/><path d="M0 180Q95 126 300 161V180Z" fill="#c7bd80"/><path d="M25 180 137 145M85 180l69-34m-9 34 23-32m42 32-25-32m75 32-59-29" stroke="#f5e9c7" stroke-width="1.5"/></svg></div></section>`}
+function abhDashboardHero(){const buttons=[['projects','Project activities'],['trips','Travel orders'],['finance','Financial reports']].filter(x=>pageAllowed(x[0]));return `<section class="dashboard-hero"><div class="hero-copy"><span class="hero-kicker">${abhIcon('sprout')} PROJECT OPERATIONS</span><h1>Project overview</h1><p>Research, enterprise development & administration</p><div class="hero-actions">${buttons.map(([key,label])=>`<button class="btn" onclick="navigate('${key}')">${abhIcon(key)} ${label} ${abhIcon('arrow')}</button>`).join('')}</div></div><div class="hero-fields" aria-hidden="true"><svg viewBox="0 0 600 240" preserveAspectRatio="xMaxYMax meet" fill="none">
+<defs>
+ <linearGradient id="morning"><stop stop-color="#f8f1dc"/><stop offset="1" stop-color="#f8f1dc"/></linearGradient>
+ <linearGradient id="mist"><stop stop-color="#f8f1dc"/><stop offset=".36" stop-color="#f8f1dc" stop-opacity="0"/></linearGradient>
+ <g id="cypress"><path d="M-6 0Q-18-14 0-75Q18-14 6 0Z" fill="#145846"/><path d="M0 0V-54L5 0" fill="#103f35"/></g>
+ <g id="barn"><path d="M0 0v-29l24-21 23 21V0" fill="#fff2cd"/><path d="M47 0v-29h46V0" fill="#d1a361"/><path d="M-5-26l29-27h45l30 27H45L24-46 3-26Z" fill="#ae5836"/><path d="M15 0v-21h17V0M21-28v-7h6v7M56-13v-8h7v8m10 0v-8h7v8" fill="#164938"/></g>
+</defs>
+<path fill="url(#morning)" d="M0 0h600v240H0z"/>
+<circle cx="422" cy="81" r="51" fill="#efbb56"/>
+<path d="M265 61q11-3 16 5 4-12 14-13m7-15q7-2 12 4 4-8 11-8m-88 57q7-1 11 3 3-7 10-8" stroke="#336754" stroke-width="2" stroke-linecap="round"/>
+<path d="M0 172Q86 128 170 123T325 94Q415 134 527 62Q566 42 600 52V240H0" fill="#bfca9b"/>
+<path d="M0 192Q132 176 219 124T397 132Q513 85 600 73V240H0" fill="#88ac82"/>
+<path d="M0 240Q173 74 389 151Q544 97 600 105V240" fill="#488669"/>
+<path d="M0 219Q261 109 440 139T600 156V240H0" fill="#c5cd76"/>
+<use href="#cypress" transform="translate(351 141) scale(.78)"/><use href="#cypress" transform="translate(367 143) scale(.57)"/>
+<use href="#barn" transform="translate(381 145) scale(.86)"/>
+<use href="#cypress" transform="translate(475 149) scale(.9)"/><use href="#cypress" transform="translate(495 149) scale(1.23)"/>
+<path d="M95 240Q259 81 600 166V240" fill="#eab450"/>
+<path d="M148 240Q269 117 440 149Q317 140 212 240M256 240Q354 144 463 151Q381 152 311 240M355 240Q416 151 512 157L410 240" fill="#f6d688"/>
+<path d="M276 240Q465 120 600 128V240" fill="#14604b"/>
+<path d="M312 240Q468 142 600 144Q485 163 368 240M404 240Q534 163 600 166Q537 189 465 240M500 240Q552 201 600 192V210L565 240" fill="#5c9760"/>
+<path d="M0 222Q225 109 414 240H0" fill="#31765b"/>
+<path d="M80 240Q158 164 252 185Q185 190 171 240M202 240Q211 187 269 190Q235 197 264 240M285 240Q248 194 292 196L350 240" fill="#154b3e"/>
+<path d="M0 0H600V240H0Z" fill="url(#mist)"/>
+</svg>
+</div></section>`}
 function downloadDtrExample(){download('DTR_import_template.csv','employee,date,status,time_in,time_out,remarks\n','text/csv')}
 function validateWorkspaceBackup(data){if(!data||typeof data!=='object'||Array.isArray(data)||!data.settings||typeof data.settings!=='object'||Array.isArray(data.settings))throw Error('Missing workspace settings');for(const k of Object.keys(defaults)){if(k==='settings'||data[k]===undefined)continue;if(!Array.isArray(data[k]))throw Error('Invalid collection: '+k);const ids=new Set();for(const r of data[k]){if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.id!=='string'||!/^[a-zA-Z0-9_-]+$/.test(r.id)||ids.has(r.id))throw Error('Invalid or duplicate record ID in '+k);ids.add(r.id);}}}
 function abhCurrentFRRows(entries){const groups=new Map(), lines=new Map(), buckets=new Map();for(const cls of approvedExpenseClasses){groups.set(cls.name,cls);for(const key of [cls.name,...cls.aliases])lines.set(budgetChargeKey(key),cls.name+' / Unspecified line item');for(const section of cls.sections)for(const [name,y1,y2,...aliases] of section.lines){const key=cls.name+' / '+section.name+' / '+name;for(const alias of [name,...aliases]){const normalized=budgetChargeKey(alias);if(!lines.has(normalized))lines.set(normalized,key);else if(lines.get(normalized)!==key)lines.set(normalized,null);}}}for(const r of entries){const label=lines.get(budgetChargeKey(r.charging))||'Unmapped or ambiguous charge / '+(r.charging||'No charging');const b=buckets.get(label)||{ob:0,dis:0};b.ob+=r.obligated==='Yes'?finNum(r.bursAmount||r.gross):0;b.dis+=finCalc(r);buckets.set(label,b);}const cell=(label,b,cls='')=>`<tr class="${cls}"><td>${esc(label)}</td>${Array.from({length:6},()=>'<td class="amt">—</td>').join('')}<td class="amt">${officialMoney(b.ob)}</td><td class="amt">${officialMoney(b.dis)}</td><td class="amt">—</td><td class="amt">—</td></tr>`;const total={ob:0,dis:0};const rows=[...buckets].sort(([a],[b])=>a.localeCompare(b)).map(([label,b])=>{total.ob+=b.ob;total.dis+=b.dis;return cell(label,b)});return rows.join('')+cell('TOTAL • ledger entries for selected period',total,'summary-row')}

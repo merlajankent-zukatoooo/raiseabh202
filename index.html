@@ -1,14 +1,152 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RAISE ABH | Portal home</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f4f5ee;color:#203d30;font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}a{color:inherit}a:focus-visible{outline:3px solid #879e50;outline-offset:5px}header{background:#203d30;color:#f5f7ef;padding:20px 0}header>div,main,footer{width:min(1080px,calc(100% - 32px));margin:auto}.brand{display:flex;align-items:center;gap:14px}.brand svg{width:44px;height:44px;padding:7px;background:#dce6cb;color:#203d30;border-radius:10px}.brand strong{display:block;font-size:16px}.brand small{color:#dce6cb}.intro{padding:clamp(28px,6vw,72px) 0 24px}.eyebrow{font-size:11px;letter-spacing:2px;font-weight:800;text-transform:uppercase;color:#426b45}h1{font-size:clamp(29px,5vw,50px);line-height:1.12;letter-spacing:-1.3px;margin:12px 0}p{margin:0;color:#526658}.portals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.portal{display:flex;flex-direction:column;min-width:0;padding:clamp(20px,4vw,34px);background:#fff;border:1px solid #dce4d8;border-radius:16px;text-decoration:none;box-shadow:0 5px 20px #263d250d;transition:border-color .15s,transform .15s}.portal:hover{border-color:#426b45;transform:translateY(-2px)}.portal svg{width:48px;height:48px;color:#426b45;background:#e8eedf;border-radius:11px;padding:11px}h2{font-size:clamp(21px,3vw,27px);line-height:1.2;margin:20px 0 12px}.portal ul{padding-left:20px;color:#526658;margin:18px 0 24px}.portal li{margin:6px 0}.cta{margin-top:auto;display:flex;align-items:center;justify-content:space-between;background:#203d30;color:white;border-radius:8px;padding:12px 15px;font-weight:700}.note{margin:22px 0;padding:15px 18px;background:#e8eedf;border-radius:10px;font-size:13px;color:#344e3b}footer{border-top:1px solid #dce4d8;padding:18px 0 24px;color:#526658;font-size:12px}@media(max-width:650px){.portals{grid-template-columns:1fr;gap:12px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}.portal:hover{transform:none}}
-</style><style id="abh-home-professional">
-body{background:#f4f6f3;color:#21372e}header{background:#173b32;border-bottom:4px solid #d2b779;padding:19px 0}.brand svg{background:#e0ecd9;border-radius:9px}.brand strong{font-size:17px;letter-spacing:-.2px}.brand small{font-size:11px;letter-spacing:.65px}header>div,main,footer{width:min(1140px,calc(100% - 40px))}.intro{position:relative;isolation:isolate;overflow:hidden;background:#173b32;color:#fff;border:1px solid #173b32;border-radius:18px;margin:32px 0 26px;padding:clamp(26px,5vw,54px);min-height:240px;display:flex;flex-direction:column;justify-content:center}.intro .eyebrow{color:#d2b779;letter-spacing:1.8px}.intro h1{font-size:clamp(32px,5vw,56px);max-width:680px;margin:12px 0 14px;letter-spacing:-1.6px}.intro p{color:#e1ebe0;max-width:580px}.intro:after{content:"";position:absolute;z-index:-1;right:-90px;bottom:-170px;width:480px;height:480px;border:1px solid #ffffff22;border-radius:50%;box-shadow:0 0 0 36px #ffffff07,0 0 0 72px #ffffff07,0 0 0 108px #ffffff07}.workspace-label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px}.workspace-label h2{font-size:17px;margin:0;font-weight:750}.workspace-label span{font-size:12px;color:#52665c}.portals{gap:20px}.portal{border-radius:13px;border:1px solid #dce5dd;border-top:4px solid #3b6650;padding:clamp(22px,3.5vw,34px);box-shadow:0 4px 18px #173b3209}.portal:nth-child(2){border-top-color:#b69b60}.portal svg{width:48px;height:48px;background:#e7efe4;color:#285b45}.portal:nth-child(2) svg{background:#f3eee1;color:#795e2b}.portal h2{font-size:clamp(22px,3vw,28px);letter-spacing:-.6px;margin:20px 0 7px}.portal p{font-size:14px}.portal ul{padding:16px 0 0;list-style:none;border-top:1px solid #e2e9e1;margin:20px 0 24px}.portal li{display:flex;align-items:baseline;gap:10px;font-size:14px;margin:9px 0}.portal li:before{content:"";height:7px;width:7px;border-radius:2px;background:#7a9a77;flex:none}.cta{background:#285b45;font-size:14px;min-height:48px;gap:10px}.portal:hover .cta{background:#173b32}.note{background:#fff;border:1px solid #dce5dd;border-left:3px solid #b69b60;color:#52665c;margin:24px 0 30px}.note strong{color:#21372e}footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-color:#dce5dd}@media(max-width:650px){header>div,main,footer{width:calc(100% - 28px)}header{padding:15px 0}.brand strong{font-size:15px}.brand small{font-size:10px}.intro{margin:18px 0 22px;min-height:210px;border-radius:12px}.intro:after{opacity:.55}.portals{gap:14px}.workspace-label span{font-size:11px}.portal h2{margin-top:15px}.note{margin:18px 0 24px}}
-</style><style>main{min-height:calc(100vh - 160px);display:grid;place-items:center;padding:32px 0}.compact-signin{width:min(100%,440px);background:white;border:1px solid #dce5dd;border-top:4px solid #285b45;border-radius:14px;padding:clamp(20px,5vw,36px);box-shadow:0 12px 32px #173b3210}.compact-signin h1{font-size:clamp(24px,5vw,32px);line-height:1.18;letter-spacing:-.7px;margin:10px 0}.compact-signin p{font-size:14px}.credentials{border:0;padding:0;margin:22px 0 12px;min-width:0}.credentials label{display:block;margin:12px 0 5px;font-size:13px;font-weight:700}.credentials input{width:100%;font:inherit;border:1px solid #cbd9ce;background:#fbfcfa;border-radius:7px;padding:10px 12px;min-height:44px;color:#21372e}.portal-buttons{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.portal-buttons button,.signout{font:650 13px system-ui,sans-serif;min-height:44px;padding:8px 12px;border-radius:7px;border:1px solid #285b45;background:#285b45;color:#fff;cursor:pointer}.portal-buttons button+button{background:#fff;color:#285b45}.portal-buttons button:hover,.signout:hover{filter:brightness(.94)}.compact-signin :focus-visible{outline:3px solid #a5823c;outline-offset:3px}.compact-signin [hidden]{display:none!important}.login-error{color:#9e3329!important;min-height:20px;font-size:13px!important}.login-note{border-top:1px solid #dce5dd;padding-top:14px;margin-top:16px;font-size:12px!important}.signout{background:#fff;color:#285b45;border-color:#dce5dd;min-height:36px}</style></head><body><header><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-9M12 15C5 15 3 11 3 4c7 0 9 4 9 9m0 2c0-7 4-10 9-10 0 7-3 10-9 10M5 22h14"/></svg><div><strong>Regional Agribusiness Hub</strong><small>RAISE PROGRAM · CENTRAL MINDANAO UNIVERSITY</small></div></div></header><main><section class="compact-signin" aria-labelledby="signin-title"><div class="eyebrow">RAISE ABH · Local workspace</div><h1 id="signin-title">Sign in to your workspace</h1><p id="signin-subtitle">Enter your credentials and choose a portal.</p><form id="portal-login"><fieldset class="credentials" id="credentials"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></fieldset><div class="portal-buttons" aria-label="Choose a portal"><button type="submit" value="admin" id="open-admin">Administrative</button><button type="submit" value="technical" id="open-technical">Project Technical</button></div><p id="login-error" class="login-error" role="alert"></p><button class="signout" type="button" id="signout" hidden>Sign out</button></form><p class="login-note"><strong>Demo access only.</strong> This public website has no secure authentication. Records stay in this browser. Do not enter confidential information.</p></section></main><footer>RAISE ABH · Project operations and technical monitoring <span>Local browser workspace</span></footer><script>(()=>{'use strict';const key='abh-demo-portal-session-v1',profileKey='abh-profile-session-v1',form=document.getElementById('portal-login'),fields=document.getElementById('credentials'),err=document.getElementById('login-error'),out=document.getElementById('signout'),params=new URLSearchParams(location.search);let active=false;
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAISE ABH | Portal home</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#103f35;--forest:#125641;--gold:#ffcb65}
+body{margin:0;background:#fafaf6;color:var(--ink);font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{display:grid;grid-template-columns:53fr 47fr;min-height:100vh;min-height:100svh}
+.cover{background:#103f35;isolation:isolate;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:clamp(32px,4vw,80px);color:white}
+.land{position:absolute;z-index:-1;inset:auto 0 0;width:100%;height:76%;overflow:hidden;mask-image:linear-gradient(transparent,#000 15%)}
+.brand,.place,.eyebrow,.input,button,.note{display:flex;align-items:center}
+.brand{gap:14px;font-size:21px;font-weight:700;letter-spacing:1.5px}
+.brand svg{color:var(--gold);width:45px}
+h1,h2{font-weight:400;font-family:Georgia,"Times New Roman",serif;margin:0;line-height:1.03;letter-spacing:-.04em}
+h1{font-size:clamp(48px,5.8vw,112px);margin:clamp(45px,8vh,110px) 0 18px}
+h1 em{font-weight:400;color:var(--gold)}
+.campus{margin:0;color:#dceae1;font-size:clamp(15px,1.2vw,21px)}
+.place{margin-top:auto;padding-top:310px;gap:8px;font-size:13px;letter-spacing:.3px}
+.signin{align-self:center;width:min(76%,436px);margin:auto;padding:52px 0}
+.eyebrow{gap:11px;text-transform:uppercase;letter-spacing:.17em;font-size:11px;font-weight:700;color:#27654e}
+.eyebrow:before{content:"";height:2px;width:32px;background:#ce902a}
+h2{font-size:clamp(42px,4vw,64px);margin-top:18px}
+#signin-subtitle{color:#596860;margin:12px 0 30px;font-size:15px}
+fieldset{padding:0;border:0;margin:0;min-width:0}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:7px}
+.input{border-radius:12px;background:white;border:1px solid #cbd6cf;padding:0 15px;gap:12px;color:#62776d;margin-bottom:20px}
+.icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+input,button{font:inherit;border:none;background:transparent;color:inherit}
+input{width:100%;min-width:0;height:52px;padding:0;outline:none;color:#16392c}
+input::placeholder{color:#78847e;font-size:15px}
+.input:focus-within,button:focus-visible{outline:3px solid #e7b754;outline-offset:2px}
+button{cursor:pointer;justify-content:center}
+#reveal{width:44px;height:44px;margin-right:-11px;flex:none}
+#reveal[aria-pressed=false] line{display:none}
+.portal-buttons{display:grid;gap:12px;margin-top:10px}
+.portal-buttons button{gap:14px;width:100%;font-weight:600;border-radius:12px;padding:17px 20px;border:1px solid #96b2a5;color:var(--forest);transition:background .15s}
+.portal-buttons button:first-child{background:var(--forest);color:white;border-color:transparent}
+.portal-buttons button:hover{background:#e2ede4}
+.portal-buttons button:first-child:hover{background:#0a4031}
+.portal-buttons button svg:last-child{margin-left:auto}
+#signout{margin:16px auto 0;text-decoration:underline}
+[hidden]{display:none!important}
+#login-error{color:#98291a;font-size:14px}
+#login-error:empty{display:none}
+.note{align-items:flex-start;gap:11px;color:#586961;border-top:1px solid #dce2da;padding-top:20px;margin-top:30px}
+.note svg{width:17px}
+.login-note{font-size:13px;margin:0}
+@media(max-width:960px){
+main{grid-template-columns:1fr 1fr}.signin{width:84%}.cover{padding:32px}h1{font-size:5.8vw}
+}
+@media(max-width:740px){
+main{display:block}.cover{padding:22px 6%;min-height:240px}.land{width:70%;left:auto;height:100%;mask-image:linear-gradient(90deg,transparent,#000 62%)}.brand{font-size:15px;gap:8px}.brand svg{width:32px}
+h1{font-size:clamp(32px,7.8vw,46px);margin:25px 0 12px;text-shadow:0 1px 8px #103f35}.campus{font-size:12px;text-shadow:0 1px 4px #103f35}.place{display:none}.signin{width:min(88%,460px);padding:32px 0}h2{font-size:38px;margin-top:12px}#signin-subtitle{margin:8px 0 20px;font-size:14px}.input{margin-bottom:15px}input{height:46px}.portal-buttons button{padding:14px}.note{margin-top:22px}
+}
+</style></head>
+<body>
+<main>
+<section class="cover">
+<div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+<circle cx="24" cy="24" r="22"/><path d="M3 26q21-1 36 13M6 33q12 0 23 12M24 30q10-6 21-5M32 34q6-4 13-4M24 29V18M24 22Q12 21 12 11q12 1 12 11ZM24 19Q25 8 36 8q0 10-12 11Z"/></svg>RAISE ABH</div>
+<h1>Regional<br>Agribusiness <em>Hub</em></h1>
+<p class="campus">Central Mindanao University</p>
+<svg class="land" viewBox="0 0 800 760" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#103f35"/><stop offset=".29" stop-color="#23604c"/><stop offset=".56" stop-color="#a8ba80"/><stop offset=".76" stop-color="#ffcc74"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffe697"/><stop offset="1" stop-color="#efa541"/></linearGradient>
+<linearGradient id="fields"><stop stop-color="#689455"/><stop offset=".65" stop-color="#f8c352"/><stop offset="1" stop-color="#ffa136"/></linearGradient>
+<pattern id="rows" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(56)"><path stroke="#ffe495" stroke-width="4" d="M0 0V22"/></pattern>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="3" stitchTiles="stitch"/></filter>
+<g id="tree"><path d="M0 0q8-90-14-157" fill="none" stroke="currentColor" stroke-width="7"/><path fill="currentColor" d="M-14-157q-38-54-75-5 25-13 27-9l-6 6q21-7 54 8-67-8-66 51 14-25 27-30l-5 10q16-18 44-31-42 30-12 73-2-44 12-73 29 17 41 56 8-35-41-56 36-7 63 16l-4-9 25 15q-9-40-84-22 30-26 63-24-39-23-63 24-6-45-50-52 31 26 50 52Z"/></g>
+<g id="bush" fill="currentColor"><circle r="27"/><circle cx="-23" cy="5" r="19"/><circle cx="28" cy="10" r="23"/></g>
+<path id="leaf" d="M0 0Q-16-76 30-128Q42-73 0 0" fill="currentColor"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H800V760H0Z"/>
+<g transform="translate(595 337)"><circle id="sun-disc" r="93" fill="url(#sun)"/></g>
+<path d="M0 385L94 333 146 354 249 309 350 346 386 337 501 381 633 348 682 359 800 308V760H0Z" fill="#779570"/>
+<path d="M0 285L95 333 132 329 213 368 317 372 459 420 600 407 712 358 800 341V760H0Z" fill="#477d61"/>
+<path d="M0 342Q105 345 209 401T525 433Q720 378 800 383V760H0Z" fill="#295f4c"/>
+<path d="M0 400Q148 388 272 447T800 410V760H0Z" fill="#143f34"/>
+<path d="M0 420Q246 499 492 452T800 425V760H0Z" fill="url(#fields)"/>
+<path d="M0 420Q246 499 492 452T800 425V760H0Z" fill="url(#rows)" opacity=".42"/>
+<path d="M0 467Q292 526 540 467T800 449M0 486Q310 547 565 487T800 476" fill="none" stroke="#5f823b" stroke-width="7"/>
+<g transform="translate(505 450)">
+<path fill="#fff0b2" d="M0 0v-35l24-25 24 25V0Z"/><path fill="#b87539" d="M48 0v-35h68V0Z"/><path fill="#843924" d="M-9-32l31-32h73l32 32H42L22-55 0-32Z"/><path fill="#17392d" d="M17 0v-24h13V0M60-15v-11h14v11M90-15v-11h14v11"/>
+</g>
+<g color="#143f34"><use href="#tree" transform="translate(671 442) scale(.65)"/><use href="#tree" transform="translate(680 444) scale(-.44 .44)"/><use href="#bush" transform="translate(650 436) scale(.52)"/><use href="#bush" transform="translate(489 449) scale(.44)"/></g>
+<path d="M0 433Q165 432 413 531T800 583V760H0Z" fill="#689344"/>
+<path d="M0 446Q271 469 522 594M0 470Q281 502 480 611M0 501Q279 543 433 634M0 532Q190 557 407 658" fill="none" stroke="#b9c453" stroke-width="15"/>
+<path d="M800 485Q533 475 225 647L0 760H800Z" fill="#357550"/>
+<path d="M800 503Q560 494 247 653M800 526Q573 524 293 679M800 559Q603 565 348 699M800 601Q621 613 421 729" fill="none" stroke="#87a944" stroke-width="15"/>
+<g color="#103f35"><use href="#tree" transform="translate(104 568) scale(1.26)"/><use href="#tree" transform="translate(123 563) scale(-.88 .88)"/><use href="#bush" x="61" y="553"/><use href="#bush" x="149" y="570"/></g>
+<path d="M0 520Q182 547 300 620T800 626V760H0Z" fill="#124936"/>
+<path d="M0 561Q232 582 397 715L800 600V760H0Z" fill="#0b352d"/>
+<g color="#1b5b42" transform="translate(770 694) scale(1.6)"><use href="#leaf" transform="rotate(-68)"/><use href="#leaf" transform="rotate(-35)"/><use href="#leaf"/><use href="#leaf" transform="rotate(20)"/></g>
+<g color="#092e27" transform="translate(665 769) scale(1.3)"><use href="#leaf" transform="rotate(-80)"/><use href="#leaf" transform="rotate(-45)"/><use href="#leaf"/><use href="#leaf" transform="rotate(35)"/></g>
+<g fill="none" stroke="#113e34" stroke-linecap="round" stroke-width="3"><path d="M401 250q11-2 20 9 4-13 18-15M448 221q10 0 16 8 5-11 14-12M465 269q7-2 15 6 6-10 13-11"/></g>
+<path filter="url(#grain)" opacity=".105" d="M0 0H800V760H0Z"/>
+</svg>
+<div class="place"><svg class="icon" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Musuan, Bukidnon · Philippines</div>
+</section>
+<section class="signin" aria-labelledby="signin-title">
+<div class="eyebrow">RAISE Program</div>
+<h2 id="signin-title">Welcome back</h2>
+<p id="signin-subtitle">Sign in to your workspace.</p>
+<form method="post" id="portal-login">
+<fieldset id="credentials">
+<label for="username">Username</label>
+<div class="input"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 5 0 0 1 16 0v2"/></svg>
+<input id="username" name="username" autocomplete="username" placeholder="Enter your username" required></div>
+<label for="password">Password</label>
+<div class="input"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>
+<input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+<button type="button" id="reveal" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><line x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+</fieldset>
+<div class="portal-buttons" role="group" aria-label="Choose a portal">
+<button type="submit" value="admin" id="open-admin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V4h14v17M9 8h1m4 0h1m-6 4h1m4 0h1m-5 9v-5h4v5"/></svg>Administrative<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+<button type="submit" value="technical" id="open-technical"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m5 7H2"/></svg>Project Technical<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+</div>
+<button type="button" id="signout" hidden>Sign out</button>
+</form>
+<p id="login-error" role="alert"></p>
+<div class="note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10v.2"/></svg>
+<p class="login-note"><strong>Demo access only.</strong> Records stay in this browser. Do not enter confidential information.</p></div>
+</section>
+</main>
+<script>(()=>{'use strict';const key='abh-demo-portal-session-v1',profileKey='abh-profile-session-v1',form=document.getElementById('portal-login'),fields=document.getElementById('credentials'),err=document.getElementById('login-error'),out=document.getElementById('signout'),params=new URLSearchParams(location.search);let active=false;
+// Keep the sun circular as the landscape stretches to fill the panel.
+if(window.ResizeObserver){
+  new ResizeObserver(([entry])=>{
+    const {width,height}=entry.contentRect;
+    if(!width||!height)return;
+    const ratio=width*760/(height*800);
+    document.getElementById('sun-disc').setAttribute('transform','scale('+Math.min(1,1/ratio)+' '+Math.min(1,ratio)+')');
+  }).observe(document.querySelector('.land'));
+}
+const reveal=document.getElementById('reveal');
+function showPassword(visible){
+  form.elements.password.type=visible?'text':'password';
+  reveal.setAttribute('aria-pressed',String(visible));
+}
+reveal.addEventListener('click',()=>showPassword(form.elements.password.type==='password'));
+form.addEventListener('reset',()=>showPassword(false));
 // Native Enter submission uses the first submit button.
 if(params.get('portal')==='technical'){
   form.querySelector('.portal-buttons').prepend(document.getElementById('open-technical'));
 }
-function reset(){sessionStorage.removeItem(key);sessionStorage.removeItem(profileKey);sessionStorage.removeItem('abh-session')}function refresh(){try{active=sessionStorage.getItem(key)==='admin';fields.hidden=active;fields.disabled=active;out.hidden=!active;document.getElementById('signin-title').textContent=active?'Choose your workspace':'Sign in to your workspace';document.getElementById('signin-subtitle').textContent=active?'Signed in as admin. Select a portal.':'Enter your credentials and choose a portal.'}catch(e){err.textContent='Session storage is unavailable.'}}const server=!!document.querySelector('meta[name="raise-auth"]');
+function reset(){sessionStorage.removeItem(key);sessionStorage.removeItem(profileKey);sessionStorage.removeItem('abh-session')}function refresh(){try{active=sessionStorage.getItem(key)==='admin';fields.hidden=active;fields.disabled=active;out.hidden=!active;document.getElementById('signin-title').textContent=active?'Choose your workspace':'Welcome back';document.getElementById('signin-subtitle').textContent=active?'You’re signed in. Select a portal to continue.':'Enter your credentials, then choose a workspace.'}catch(e){err.textContent='Session storage is unavailable.'}}const server=!!document.querySelector('meta[name="raise-auth"]');
 async function request(action,data){
   const response=await fetch('/api/'+action,data?{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
@@ -52,12 +190,12 @@ form.addEventListener('submit',async e=>{
     }
     location.assign(target==='technical'?'technical.html':'index%20(4).html');
   }catch(e){err.textContent=e.message}
-  finally{form.inert=false}
+  finally{form.inert=false;if(err.textContent)form.elements.password.focus()}
 });
 out.addEventListener('click',async()=>{
   try{
     if(server)await request('logout',{});
-    reset();form.reset();refresh();err.textContent='Signed out.';
+    reset();form.reset();refresh();form.elements.username.focus();err.textContent='Signed out.';
   }catch(e){err.textContent='Sign-out failed. Please retry.'}
 });
 initialize();
