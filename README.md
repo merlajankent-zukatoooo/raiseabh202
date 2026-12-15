@@ -40,3 +40,9 @@ python3 -m unittest discover -s tests -v
 ```
 
 Tests use temporary browser contexts and local servers. They prefer an installed system Chromium when available.
+
+## Shared project schedule
+
+Open both portals under the same site in the same browser profile. Administrative activities and travel orders appear in the Technical calendar. Technical events, deadlines, fieldwork, open partner follow-ups, verified outputs and trips appear in the Administrative planner. Linked activities are also searchable in the Administrative project activity tracker. Choose **Open Admin** or **Open Technical** to change the source record.
+
+Changes appear across open tabs. Entries stay in their originating workspace, including for backup and recovery. A planned trip and an official travel order are separate records even if their dates match. Sharing does not approve requests or create attendance, payroll or finance entries. Separate browsers and devices do not sync.

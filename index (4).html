@@ -446,6 +446,14 @@ function start(){
 
   document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'});
   navigate(pageAllowed(page)?page:'dashboard');
+  const target=new URLSearchParams(location.hash.slice(1));
+  const kind=target.get('kind'),id=target.get('id');
+  if(kind==='activity'||kind==='travels'){
+    history.replaceState(null,'',location.pathname+location.search);
+    if(!id||!pageAllowed(kind==='activity'?'projects':'trips')||!get(db[kind],id))toast('Schedule record unavailable.',true);
+    else if(kind==='activity')edit('activity',id);
+    else travelHistory(id);
+  }
 }
 function switchProfile(){
   if(!workspaceSignedIn)return;
@@ -557,6 +565,45 @@ function plannerAdd(){
   editV3('activity',undefined,plannerSelected);
   document.getElementById('f_title')?.focus();
 }
+// Read only scheduling fields. The technical workspace owns these records.
+const technicalKey='abh-technical-phase2-v1';
+const technicalKinds=['events','tasks','travel','field','partners','achievements'];
+let scheduleWarning='';
+function technicalSchedule(){
+  scheduleWarning='';
+  const entries=[];
+  try{
+    const raw=localStorage.getItem(technicalKey);
+    if(raw===null)return entries;
+    const source=JSON.parse(raw);
+    if(source?.schema!==1)throw Error();
+    for(const kind of technicalKinds){
+      const records=source[kind]??[];
+      if(!Array.isArray(records))throw Error();
+      for(const r of records){
+        if(!r||typeof r.id!=='string')throw Error();
+        if((['events','travel'].includes(kind)&&r.status==='Cancelled')||
+           (kind==='partners'&&(!r.due||r.status==='Closed'))||
+           (kind==='achievements'&&r.status!=='Verified'))continue;
+        const date=kind==='travel'?r.depart:['tasks','partners'].includes(kind)?r.due:r.date;
+        const end=kind==='travel'?r.return:date;
+        if(![date,end].every(v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(+plannerDate(v)))||end<date)continue;
+        const label={events:r.type||'Event',tasks:'Workplan deadline',travel:'Travel schedule',field:r.type||'Field activity',partners:'Partner follow-up',achievements:'Verified output'}[kind];
+        entries.push({kind,id:r.id,date,end,title:String(r.title||label),time:String(r.time||''),
+          lead:String(r.owner||''),status:String(r.status||''),label:String(label),
+          notes:[r.location,r.destination,r.purpose,r.notes,r.phaseIndicator||r.indicator].filter(Boolean).join(' · ')});
+      }
+    }
+    return entries;
+  }catch{
+    scheduleWarning='Technical schedule unavailable. Showing Administrative records only.';
+    return [];
+  }
+}
+function technicalLink(r){
+  const hash=new URLSearchParams({kind:r.kind,id:r.id});
+  return `<a class="btn sm line" href="technical.html#${esc(hash.toString())}">Open Technical</a>`;
+}
 function calendarTravelOrders(from,to){
   return (db.travels||[]).filter(order=>{
     const end=order.return||order.depart;
@@ -584,16 +631,24 @@ function plannerContent(){
     if(!activityByDay.has(activity.date))activityByDay.set(activity.date,[]);
     activityByDay.get(activity.date).push(activity);
   }
-  const weekTravel=calendarTravelOrders(week[0],week[6]);
+  const shared=technicalSchedule();
+  for(const entry of shared){
+    if(entry.kind==='travel')continue;
+    if(!activityByDay.has(entry.date))activityByDay.set(entry.date,[]);
+    activityByDay.get(entry.date).push({...entry,technical:true});
+  }
+  const trips=shared.filter(r=>r.kind==='travel').map(r=>({...r,technical:true,
+    person:r.lead||r.title,depart:r.date,return:r.end,destination:[r.title,r.notes].filter(Boolean).join(' · ')}));
+  const weekTravel=calendarTravelOrders(week[0],week[6]).concat(trips.filter(r=>r.date<=week[6]&&r.end>=week[0])).sort((a,b)=>a.depart.localeCompare(b.depart));
   const monthLast=plannerShift(monthStart,monthEnd-1);
-  const calendarTravel=calendarTravelOrders([monthStart,week[0]].sort()[0],[monthLast,week[6]].sort()[1]);
+  const calendarTravel=calendarTravelOrders([monthStart,week[0]].sort()[0],[monthLast,week[6]].sort()[1]).concat(trips);
   const travelList=weekTravel.map(order=>{
     const end=order.return||order.depart;
     const dates=day(order.depart)+(end===order.depart?'':' to '+day(end));
     return `<li class="planner-entry planner-travel"><div><strong>${esc(order.person||'Unnamed traveler')}</strong>
       <small>${esc(dates)} · ${esc(order.status||'Status unspecified')}</small>
       ${order.destination?`<p>${esc(order.destination)}</p>`:''}
-    </div><button type="button" class="btn sm line" data-travel-id="${esc(order.id)}" onclick="travelHistory(this.dataset.travelId)">Details</button></li>`;
+    </div>${order.technical?technicalLink(order):`<button type="button" class="btn sm line" data-travel-id="${esc(order.id)}" onclick="travelHistory(this.dataset.travelId)">Details</button>`}</li>`;
   }).join('');
   const currentDay=plannerToday();
   function dayButton(key,label,target){
@@ -617,11 +672,13 @@ function plannerContent(){
   const agenda=week.filter(key=>activityByDay.has(key)||holidayByDay.has(key)).map(key=>{
     const holidays=(holidayByDay.get(key)||[]).map(holiday=>`<li class="planner-entry holiday"><strong>${esc(holiday.title)}</strong><small>${holiday.source?`<a href="${holiday.source}" target="_blank" rel="noopener noreferrer">${plannerHolidayTypes[holiday.type]}</a>`:`${plannerHolidayTypes[holiday.type]} · provisional`}</small></li>`);
     const activities=[...(activityByDay.get(key)||[])].sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(activity=>
-      `<li class="planner-entry activity"><div><strong>${esc(activity.title)}</strong><small>${esc(activity.time||'No time set')}${activity.lead?' · '+esc(activity.lead):''}${activity.status?' · '+esc(activity.status):''}</small>${activity.notes?`<p>${esc(activity.notes)}</p>`:''}</div><button type="button" class="btn sm line" data-activity-id="${esc(activity.id)}" onclick="edit('activity',this.dataset.activityId)">Edit</button></li>`);
+      `<li class="planner-entry activity"><div><strong>${esc(activity.title)}</strong><small>${activity.technical?'Technical · '+esc(activity.label)+' · ':''}${esc(activity.time||'No time set')}${activity.lead?' · '+esc(activity.lead):''}${activity.status?' · '+esc(activity.status):''}</small>${activity.notes?`<p>${esc(activity.notes)}</p>`:''}</div>${activity.technical?technicalLink(activity):`<button type="button" class="btn sm line" data-activity-id="${esc(activity.id)}" onclick="edit('activity',this.dataset.activityId)">Edit</button>`}</li>`);
     return `<div class="planner-agenda-day"><h4>${plannerDateLabel.format(plannerDate(key))}</h4><ul>${[...holidays,...activities].join('')}</ul></div>`;
   }).join('');
   const note=month.getUTCFullYear()>2027?'Recurring holidays are provisional. Additional dates depend on annual proclamations.':month.getUTCFullYear()===2027?'2027 Eid dates await separate proclamations.':'National holidays follow Proclamation No. 1006 and the separate Eid proclamations.';
   return `<div class="planner-head"><h2 id="planner-heading">Project calendar</h2><div class="planner-actions"><button type="button" class="btn sm line" data-planner-nav="today" onclick="plannerPick(plannerToday(),'today')">Today</button><button type="button" class="btn sm primary" onclick="plannerAdd()">＋ Add activity</button></div></div>
+  <p class="hint">Shared with Project Technical in this browser. Open a linked record to edit it in its original portal.</p>
+  ${scheduleWarning?'<p class="notice warn">'+scheduleWarning+'</p>':''}
   <div class="planner-layout">
     <div class="planner-month"><div class="planner-toolbar"><button type="button" class="btn sm line" aria-label="Previous month" data-planner-nav="prev-month" ${monthStart===plannerMin?'disabled':''} onclick="plannerMoveMonth(-1)">‹</button><h3>${plannerMonthLabel.format(month)}</h3><button type="button" class="btn sm line" aria-label="Next month" data-planner-nav="next-month" ${monthStart===plannerMax.slice(0,7)+'-01'?'disabled':''} onclick="plannerMoveMonth(1)">›</button></div>
     <label class="planner-jump">Go to month <input class="input" type="month" min="2026-01" max="9998-12" data-planner-nav="jump" value="${monthStart.slice(0,7)}" onchange="plannerPick(this.value+'-01','jump')"></label>
@@ -662,10 +719,10 @@ function dashboardActivityBounds(){
 function dashboardActivityResults(){
   const [from,to]=dashboardActivityBounds();
   if(from&&to&&from>to)return '<p class="notice warn">End date must be on or after the start date.</p>';
-  const activities=db.activity.filter(a=>a.date&&(!from||a.date>=from)&&(!to||a.date<=to))
+  const activities=projectActivities().filter(a=>a.date&&(!from||a.date>=from)&&(!to||a.date<=to))
     .sort((a,b)=>b.date.localeCompare(a.date));
   const range=from&&to? ` · ${day(from)} – ${day(to)}`:'';
-  const rows=activities.map(a=>`<tr><td>${day(a.date)}</td><td>${esc(a.title)}${a.sample?' <span class="pill">Demo</span>':''}</td><td>${esc(a.lead)}</td><td>${stat(a.status)}</td></tr>`).join('');
+  const rows=activities.map(a=>`<tr><td>${day(a.date)}</td><td>${esc(a.title)}${a.technical?' · '+esc(a.label)+' '+technicalLink(a):''}${a.sample?' <span class="pill">Demo</span>':''}</td><td>${esc(a.lead)}</td><td>${stat(a.status)}</td></tr>`).join('');
   return `<p class="hint">${activities.length} ${activities.length===1?'activity':'activities'}${range}</p>`+
     tbl(['Date','Activity','Lead','Status'],rows,'No project activities match this date range.');
 }
@@ -929,7 +986,23 @@ function renderDashboard(){
   <section class="panel planner" id="abhPlanner" aria-labelledby="planner-heading">${plannerContent()}</section>
   <div class="dashboard-lower">${renderDashboardExpenseClasses(years)}${renderDashboardActivities()}</div>`;
 }
-function renderProjects(){let rows=db.activity.filter(a=>matches(a.title,a.lead,a.status)).map(a=>`<tr><td>${day(a.date)}</td><td><b>${esc(a.title)}</b><div class="hint">${esc(a.notes)}</div></td><td>${esc(a.lead)}</td><td>${stat(a.status)}</td><td>${acts('activity',a)}</td></tr>`).join('');return head('Project activity tracker','Track initiatives, deadlines, responsible personnel, and progress.',btnAdd('activity','New activity'))+`<div class="panel"><div class="toolbar">${search('Search activities')}</div>${tbl(['Target date','Activity','Person in charge','Status','Actions'],rows)}</div>`}
+function projectActivities(){
+  const linked=technicalSchedule().filter(r=>r.kind!=='travel').map(r=>({...r,technical:true}));
+  return db.activity.concat(linked);
+}
+function projectRows(){
+  const rows=projectActivities().filter(a=>matches(a.title,a.lead,a.status,a.label,a.notes)).map(a=>
+    `<tr><td>${day(a.date)}</td><td><b>${esc(a.title)}</b>
+    ${a.technical?`<div class="hint">Technical · ${esc(a.label)}</div>`:''}
+    <div class="hint">${esc(a.notes)}</div></td><td>${esc(a.lead)}</td><td>${stat(a.status)}</td>
+    <td>${a.technical?technicalLink(a):acts('activity',a)}</td></tr>`).join('');
+  return (scheduleWarning?'<p class="notice warn">'+scheduleWarning+'</p>':'')+
+    tbl(['Target date','Activity','Person in charge','Status','Actions'],rows);
+}
+function renderProjects(){
+  return head('Project activity tracker','Shared with Project Technical in this browser. Edit each record in its original portal.',btnAdd('activity','New activity'))+
+    `<div class="panel"><div class="toolbar">${search('Search activities')}</div><div id="projectRows">${projectRows()}</div></div>`;
+}
 function renderAttendance(){const rows=db.attendance.filter(a=>a.date.startsWith(period)&&matches(nameOf(a.empId),a.date,a.status)).sort((a,b)=>b.date.localeCompare(a.date)).map(a=>`<tr><td>${day(a.date)}</td><td>${esc(nameOf(a.empId))}</td><td>${esc(a.in||'—')}</td><td>${esc(a.out||'—')}</td><td>${stat(a.status)}</td><td>${late(a)} min</td><td>${esc(a.remarks)}</td><td>${acts('attendance',a)}</td></tr>`).join('');return head('DTR & attendance','Record daily attendance, official travel, leave, and absences. Late minutes follow the configured start time.',`${btnAdd('attendance','Add DTR entry')}<button class="btn line" onclick="openImport('attendance')">Import DTR CSV</button><button class="btn line" onclick="printDoc('dtr')">Print DTR</button>`)+`<div class="grid metrics">${metric('Employee records',db.employees.length,'Edit in employee register')}${metric('Present',db.attendance.filter(x=>x.date.startsWith(period)&&x.status==='Present').length,'Current selected month')}${metric('Absent',db.attendance.filter(x=>x.date.startsWith(period)&&x.status==='Absent').length,'Entered absence records')}${metric('Total late minutes',db.attendance.filter(x=>x.date.startsWith(period)).reduce((a,x)=>a+late(x),0),'Based on time-in')}</div><div class="panel"><div class="flex-between"><h3>Attendance log</h3><div class="toolbar">${months()}${search('Search personnel')}</div></div>${tbl(['Date','Personnel','Time in','Time out','Status','Late','Remarks','Actions'],rows)}</div><div class="panel"><div class="flex-between"><h3>Employee register</h3>${btnAdd('employee','Add employee')}</div>${tbl(['Name','Position','Monthly basic pay','Status','Actions'],db.employees.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.position)}</td><td>${fmt(e.monthly)}</td><td>${stat(e.active?'Active':'Inactive')}</td><td>${acts('employee',e)}</td></tr>`).join(''))}</div><div class="notice warn">Attendance statuses are entered manually or imported from CSV. A missing entry does not automatically prove absence. Payroll calculations use recorded absences and late arrivals only.</div>`}
 function payrollRows(){const working=workDays(period);return db.employees.filter(e=>e.active).map(e=>{const entries=db.attendance.filter(a=>a.empId===e.id&&a.date.startsWith(period));let abs=entries.filter(a=>a.status==='Absent').length,ot=entries.filter(a=>a.status==='Official Travel').length,mins=sum(entries,late),daily=working?num(e.monthly)/working:0,dedA=abs*daily,dedL=mins*daily/(num(db.settings.workHours)||8)/60;return {e,working,entries,abs,ot,mins,dedA,dedL,net:Math.max(0,num(e.monthly)-dedA-dedL)}})}
 function renderPayroll(){let data=payrollRows(),basic=sum(data,x=>x.e.monthly),ded=sum(data,x=>x.dedA+x.dedL),total=sum(data,x=>x.net);let rows=data.map(x=>`<tr><td>${esc(x.e.name)}</td><td>${fmt(x.e.monthly)}</td><td>${x.abs}</td><td>${x.ot}</td><td>${x.mins}</td><td>${fmt(x.dedA)}</td><td>${fmt(x.dedL)}</td><td><b>${fmt(x.net)}</b></td></tr>`).join('');return head('Payroll calculator','Estimate personnel pay from employee salaries, logged absences, and late minutes.',`<button class="btn line" onclick="printDoc('payroll')">Print payroll</button><button class="btn line" onclick="downloadCSV('payroll')">Export payroll CSV</button>`)+`<div class="grid metrics">${metric('Monthly basic pay',fmt(basic),'Active employees')}${metric('Absence deductions',fmt(sum(data,x=>x.dedA)),'Logged absent workdays')}${metric('Late deductions',fmt(sum(data,x=>x.dedL)),'Logged late minutes')}${metric('Estimated net pay',fmt(total),'Excludes statutory and other deductions')}</div><div class="panel"><div class="flex-between"><h3>Payroll computation</h3>${months()}</div>${tbl(['Employee','Monthly basic','Absences','Official travel','Late (min)','Absent deduction','Late deduction','Est. payable'],rows)}<p class="footnote">Working days = Monday to Friday in selected month (${workDays(period)} days). Daily rate = monthly salary ÷ working days. Absent deduction = recorded absences × daily rate. Late deduction = late minutes ÷ (${num(db.settings.workHours)||8} × 60) × daily rate. Official travel is treated as paid for this demonstration. Public holidays, leave credits, withholding tax, mandatory contributions, salary rules, payroll cutoffs, and agency-specific policies are not automated. Review with your accounting and HR offices before official use.</p></div>`}
@@ -2023,6 +2096,17 @@ function enhanceAbhUI(root=document){root.querySelectorAll('[data-abh-icon]:not(
 let abhUIQueued=false;new MutationObserver(()=>{if(!abhUIQueued){abhUIQueued=true;requestAnimationFrame(()=>{abhUIQueued=false;enhanceAbhUI()})}}).observe(document.body,{childList:true,subtree:true});enhanceAbhUI();
 
 if(document.querySelector('meta[name="raise-auth"]'))sessionStorage.setItem(sharedPortalSession,'admin');
+function refreshLinkedSchedule(){
+  const table=document.getElementById('projectRows');
+  if(workspaceSignedIn&&page==='projects'&&table)table.innerHTML=projectRows();
+  const planner=document.getElementById('abhPlanner');
+  if(workspaceSignedIn&&page==='dashboard'&&planner){
+    planner.innerHTML=plannerContent();
+    refreshDashboardActivities();
+  }
+}
+window.addEventListener('storage',e=>{if(e.key===technicalKey||e.key===null)refreshLinkedSchedule()});
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshLinkedSchedule()});
 if(workspaceLocked){
   const recovery=document.getElementById('downloadUnreadWorkspace');
   if(recovery)recovery.hidden=sessionStorage.getItem(sharedPortalSession)!=='admin';

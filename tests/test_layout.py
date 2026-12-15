@@ -27,8 +27,9 @@ class LayoutTests(unittest.TestCase):
         self.assertLessEqual(width, visible, page.url)
 
     def login(self, width, role):
-        page = self.browser.new_page(viewport={"width": width, "height": 844})
-        self.addCleanup(page.close)
+        context = self.browser.new_context(viewport={"width": width, "height": 844})
+        self.addCleanup(context.close)
+        page = context.new_page()
         page.set_default_timeout(3500)
         page.goto(self.origin)
         self.assert_fits(page)
@@ -86,3 +87,57 @@ class LayoutTests(unittest.TestCase):
         category = chart.get_attribute("data-category")
         chart.click()
         expect(tech.locator("#phaseCategory")).to_have_value(category)
+
+    def test_linked_project_calendars(self):
+        admin = self.login(1440, "admin")
+        expect(admin.locator("#abhPlanner")).to_be_visible()
+        tech = admin.context.new_page()
+        tech.goto(self.origin + "/technical.html")
+        expect(tech.locator(".schedule-metrics")).to_be_visible()
+        admin.evaluate("""() => {
+          db.activity.push({id:'same', title:'Planning session', date:plannerToday(),
+            lead:'Operations', time:'09:30', status:'Planned', notes:'Bring plans'});
+          db.travels.push({id:'multi',person:'Coordinator',purpose:'Farm visit',
+            destination:'Campus',depart:plannerShift(plannerToday(),-1),
+            return:plannerShift(plannerToday(),1),status:'Approved'});
+          if(!save())throw Error('save failed');
+          navigate('dashboard');
+        }""")
+        expect(tech.locator(".week")).to_contain_text("Planning session")
+        tech.locator(".hero-actions [data-nav=calendar]").click()
+        expect(tech.locator("#main")).to_contain_text("Farm visit")
+        expect(tech.locator("#main")).to_contain_text("Bring plans")
+        tech.evaluate("""() => {
+          const next=structuredClone(db);
+          next.events.push({id:'same',title:'Training <cmu>',date:today(),
+            time:'10:15',type:'Training',location:'Farm',owner:'Team',
+            phaseIndicator:'Unmapped',status:'Confirmed',notes:'Field notes'});
+          commit(next);
+        }""")
+        agenda = admin.locator(".planner-agenda")
+        expect(agenda).to_contain_text("Training <cmu>")
+        expect(agenda).to_contain_text("Field notes")
+        self.assertEqual(admin.evaluate("db.activity.length"), 1)
+        self.assertEqual(tech.evaluate("db.events.length"), 1)
+        tech.evaluate("""() => {
+          const next=structuredClone(db);
+          next.events[0].status='Cancelled';
+          commit(next);
+        }""")
+        expect(agenda).not_to_contain_text("Training <cmu>")
+        tech.evaluate("""() => {
+          const next=structuredClone(db);
+          next.events[0].status='Confirmed';
+          next.events[0].title='Revised training';
+          commit(next);
+        }""")
+        expect(agenda).to_contain_text("Revised training")
+        admin.bring_to_front()
+        admin.evaluate("navigate('projects')")
+        expect(admin.locator("#projectRows")).to_contain_text("Revised training")
+        admin.evaluate("navigate('dashboard')")
+        agenda.get_by_role("link", name="Open Technical").click(timeout=10000)
+        expect(admin.locator("#editor [name=title]")).to_have_value("Revised training")
+        tech.bring_to_front()
+        tech.locator(".schedule-row").filter(has_text="Planning session").first.locator("a").click()
+        expect(tech.locator("#recordForm [name=title]")).to_have_value("Planning session")
