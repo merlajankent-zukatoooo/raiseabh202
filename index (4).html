@@ -273,12 +273,82 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-seri
 'use strict';
 const KEY='abh-operations-demo-v1';const currency=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',minimumFractionDigits:2});const fmt=n=>currency.format(Number(n)||0);const num=v=>Number(v)||0;const day=s=>s?new Date(s+'T12:00:00').toLocaleDateString('en-PH',{year:'numeric',month:'short',day:'numeric'}):'—';const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));const id=()=>Math.random().toString(36).slice(2,10);const round=n=>Math.round((Number(n)||0)*100)/100;
 const demo=()=>({settings:{organization:'Central Mindanao University',project:'Regional Agribusiness Hub',program:'RAISE Program',office:'Office of the Intellectual Property and Technology Business Management',start:'2026-08-01',end:'2028-07-31',preparedBy:'Project Technical Staff',approvedBy:'Project Leader',dtrStart:'08:00',workHours:8,projectCode:'RAISE-ABH-P5'},employees:[],attendance:[],supplies:[],movements:[],equipment:[],ppmp:[],prs:[],travels:[],funds:[],expenses:[],reprogramming:[],activity:[],financeLedger:[],personnelProfiles:[],staffActivityLog:[]});
-let db;try{db=JSON.parse(localStorage.getItem(KEY))||demo()}catch{db=demo()}const defaults=demo();for(const k of Object.keys(defaults)){if(db[k]===undefined)db[k]=structuredClone(defaults[k])}
-let role='admin',page='dashboard',tab='attendance',period=today().slice(0,7),query='',selectedItems=new Set();const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Storage is full. Export a backup before adding more entries.',true)}};const item=(arr,item)=>{if(!item.id)item.id=id();let i=arr.findIndex(x=>x.id===item.id);if(i>=0)arr[i]=item;else arr.unshift(item);save()};const get=(arr,id)=>arr.find(x=>x.id===id);const nameOf=(eid)=>get(db.employees,eid)?.name||'Unknown';const fundOf=(fid)=>get(db.funds,fid)?.name||'Unknown fund';const money=(n)=>fmt(n);const sum=(arr,fn)=>arr.reduce((s,x)=>s+num(fn(x)),0);const workDays=(ym)=>{let [y,m]=ym.split('-').map(Number),d=new Date(y,m,0).getDate(),n=0;for(let i=1;i<=d;i++){const w=new Date(y,m-1,i).getDay();if(w!==0&&w!==6)n++}return n};const minutes=(time)=>{if(!/^\d\d:\d\d$/.test(time||''))return 0;let[a,b]=time.split(':').map(Number);return a*60+b};const late=e=>e.status==='Present'&&e.in?Math.max(0,minutes(e.in)-minutes(db.settings.dtrStart||'08:00')):0;
+const defaults=demo();
+class WorkspaceSaveError extends Error {}
+let workspaceRaw,workspaceLocked=false,db;
+function validateWorkspace(data){
+  const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  if(!record(data)||!record(data.settings))throw Error('Invalid workspace settings');
+  for(const k of Object.keys(defaults)){
+    if(k==='settings')continue;
+    if(data[k]===undefined)data[k]=[];
+    if(!Array.isArray(data[k])||!data[k].every(record))throw Error('Invalid workspace collection: '+k);
+  }
+  return data;
+}
+function readWorkspace(raw){
+  return raw===null?demo():validateWorkspace(JSON.parse(raw));
+}
+try{
+  workspaceRaw=localStorage.getItem(KEY);
+  db=readWorkspace(workspaceRaw);
+}catch{
+  workspaceLocked=true;
+  db=demo();
+  const warning=document.createElement('div');
+  warning.setAttribute('role','alert');
+  warning.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#812323;color:white;padding:10px;text-align:center';
+  warning.textContent='Workspace unavailable. Saved records could not be read. Saving is locked. Preserve the original browser data before recovery.';
+  if(typeof workspaceRaw==='string'){
+    const recovery=document.createElement('button');
+    recovery.id='downloadUnreadWorkspace';
+    recovery.hidden=true;
+    recovery.textContent='Download original data';
+    recovery.onclick=()=>{
+      if(sessionStorage.getItem(sharedPortalSession)!=='admin')return;
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([workspaceRaw],{type:'application/octet-stream'}));
+      link.download='ABH_unread_workspace.txt';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    };
+    warning.append(' ',recovery);
+  }
+  document.body.append(warning);
+}
+function checkWorkspaceVersion(){
+  if(workspaceLocked)throw new WorkspaceSaveError('Cannot save while workspace data is unreadable.');
+  if(localStorage.getItem(KEY)!==workspaceRaw)throw new WorkspaceSaveError('Records changed in another tab. Reload before saving.');
+}
+function restoreWorkspaceSnapshot(raw){
+  try{
+    checkWorkspaceVersion();
+    if(raw===null)localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY,raw);
+    workspaceRaw=raw;
+  }catch(error){
+    if(error instanceof WorkspaceSaveError)throw error;
+    throw new WorkspaceSaveError('Storage unavailable or full. Changes were not saved.');
+  }
+}
+function persistWorkspace(next){
+  restoreWorkspaceSnapshot(JSON.stringify(validateWorkspace(next)));
+  return true;
+}
+function save(){
+  try{return persistWorkspace(db)}
+  catch(error){
+    if(!workspaceLocked)db=readWorkspace(workspaceRaw);
+    toast(error.message,true);
+    return false;
+  }
+}
+let role='admin',page='dashboard',tab='attendance',period=today().slice(0,7),query='',selectedItems=new Set();const item=(arr,item)=>{if(!item.id)item.id=id();let i=arr.findIndex(x=>x.id===item.id);if(i>=0)arr[i]=item;else arr.unshift(item);return save()};const get=(arr,id)=>arr.find(x=>x.id===id);const nameOf=(eid)=>get(db.employees,eid)?.name||'Unknown';const fundOf=(fid)=>get(db.funds,fid)?.name||'Unknown fund';const money=(n)=>fmt(n);const sum=(arr,fn)=>arr.reduce((s,x)=>s+num(fn(x)),0);const workDays=(ym)=>{let [y,m]=ym.split('-').map(Number),d=new Date(y,m,0).getDate(),n=0;for(let i=1;i<=d;i++){const w=new Date(y,m-1,i).getDay();if(w!==0&&w!==6)n++}return n};const minutes=(time)=>{if(!/^\d\d:\d\d$/.test(time||''))return 0;let[a,b]=time.split(':').map(Number);return a*60+b};const late=e=>e.status==='Present'&&e.in?Math.max(0,minutes(e.in)-minutes(db.settings.dtrStart||'08:00')):0;
 function toast(msg,error=false){const r=document.getElementById('toastRoot');r.innerHTML=`<div class="toast" style="${error?'background:#8b3535':''}">${esc(msg)}</div>`;setTimeout(()=>r.innerHTML='',3300)}function toggleSidebar(force){
   const classes=document.getElementById('sidebar').classList;
   const open=classes.toggle('open',force ?? !classes.contains('open'));
   document.querySelector('.mobile-toggle').setAttribute('aria-expanded',String(open));
+  if(open) document.querySelector('#sidebarNav .nav-btn.active')?.focus();
 }
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&document.getElementById('sidebar').classList.contains('open')){
@@ -321,6 +391,10 @@ function logout(selectedProfile=''){
   closeModal();
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('loginScreen').classList.remove('hidden');
+  if(!selectedProfile && document.querySelector('meta[name="raise-auth"]')){
+    location.replace('index.html?logout=1');
+    return;
+  }
   renderProfileLogin(selectedProfile);
 }
 const pages=[['dashboard','Dashboard','▦','general'],['projects','Project Activities','◷','general'],['profiles','Personnel Profiles','♙','admin'],['staffLog','Staff Activity Log','◷','admin'],['attendance','DTR & Attendance','◫','admin'],['payroll','Payroll Calculator','₱','admin'],['supplies','Supplies Inventory','▤','common'],['equipment','Equipment Registry','▣','common'],['procurement','PPMP & Purchase Requests','☷','admin'],['trips','Travel Orders','➤','common'],['correspondence','Communications','✉','admin'],['submissions','Report Submissions','⇧','admin'],['finance','Financial Reports','◉','admin'],['templates','Forms & Templates','▧','admin'],['settings','Settings & Backup','⚙','admin'],['access','Document Access','✓','admin']];const navSections=[['Operations',['projects','trips']],['People',['profiles','staffLog','attendance','payroll']],['Resources',['supplies','equipment','procurement']],['Administration',['finance','correspondence','submissions','templates']],['Workspace settings',['settings','access']]];
@@ -773,9 +847,9 @@ function travelDateTime(v){if(!v)return 'Not recorded';return new Date(v).toLoca
 function travelApprover(t){return t.travelerCategory==='Project Leader'?'Dr. Judith D. Intong':t.travelerCategory==='College Dean'?'Dr. Rolito G. Eballe':'Dr. Annie L. Deriada'}
 function travelRecommendation(t){return t.travelerCategory==='Project Leader'?'College Dean':t.travelerCategory==='College Dean'?'University President':'Project Leader'}
 function renderTrips(){let rows=db.travels.filter(t=>matches(t.person,t.destination,t.purpose,t.status)).map(t=>`<tr><td><b>${esc(t.person)}</b><div class="hint">${esc(t.travelerCategory||'Project Staff')}</div></td><td><b>${esc(t.destination)}</b><div class="hint">${esc(t.purpose)}</div></td><td>${day(t.depart)}</td><td>${day(t.return)}</td><td>${travelStatus(t)}<div class="hint">Created: ${travelDateTime(t.createdAt)}</div>${t.approvedAt?`<div class="hint">Approved: ${travelDateTime(t.approvedAt)}</div>`:''}</td><td><div class="actions"><button class="btn sm soft" onclick="printDoc('travel','${t.id}')">Print TO</button><button class="btn sm line" onclick="travelHistory('${t.id}')">History / signed PDF</button>${acts('travel',t)}</div></td></tr>`).join('');return head('Travel order management','Prepare, review, approve, and print travel orders using a CMU-F-4-GSO-007a reference-based layout. Status changes and signed document uploads are timestamped.',btnAdd('travel','New travel order'))+`<div class="grid metrics">${metric('Total travel records',db.travels.length,'All orders')}${metric('Awaiting approval',db.travels.filter(t=>t.status==='For Approval').length,'Pending authorization')}${metric('Approved trips',db.travels.filter(t=>t.status==='Approved').length,'Approved records')}${metric('Completed trips',db.travels.filter(t=>t.status==='Completed').length,'Recorded completion')}</div><div class="panel"><div class="toolbar">${search('Search travels')}</div>${tbl(['Traveler','Destination / purpose','Departure','Return','Status / timestamps','Actions'],rows)}</div><div class="notice">An approved status is a demo record entry, not proof of an authorized signature. Upload the signed PDF using History / signed PDF to keep a copy. The print view is based on the uploaded CMU-F-4-GSO-007a Word reference, with two copies on long bond paper. Confirm all fields and authorities before official use.</div>`}
-function changeTravelStatus(tid,status){let t=get(db.travels,tid);if(!t||!['For Approval','Approved','Completed','Cancelled'].includes(status))return;const previous=t.status;if(previous===status)return;if(status==='Approved'&&!confirm('Mark this travel order approved? This records a timestamp but does not replace an authorized signature.')){navigate('trips');return}let at=new Date().toISOString();t.status=status;t.statusHistory=t.statusHistory||[];t.statusHistory.push({from:previous,to:status,at,by:role});if(status==='Approved')t.approvedAt=at;if(status==='For Approval')t.approvedAt='';t.updatedAt=at;save();navigate('trips');toast('Status changed to '+status+' at '+travelDateTime(at))}
-function travelHistory(tid){let t=get(db.travels,tid);if(!t)return;const events=t.statusHistory||[];modal('Travel order history and signed copy',`<p><b>${esc(t.person)}</b> • ${esc(t.destination)}</p><div class="notice">Created: ${travelDateTime(t.createdAt)}<br>Approved: ${travelDateTime(t.approvedAt)}<br>Signed PDF uploaded: ${travelDateTime(t.signedUploadedAt)}</div><h3>Supporting attachments</h3><div class="actions"><input type="file" id="abhTravelMoreFiles" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"><button class="btn sm soft" onclick="abhV8UploadMore('${tid}')">Upload attachments</button></div><div id="abhV8AttachmentList">${abhV8AttachmentList(t)}</div><h3>Change history</h3>${events.length?`<div class="table-wrap"><table><thead><tr><th>Time</th><th>Change</th><th>Entered by</th></tr></thead><tbody>${events.map(e=>`<tr><td>${travelDateTime(e.at)}</td><td>${esc(e.from)} → ${esc(e.to)}</td><td>${esc(e.by)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No status changes yet.</p>'}<hr><div class="field"><label>Upload signed travel order (PDF, maximum 10 MB)</label><input class="input" type="file" id="signedTravelFile" accept="application/pdf,.pdf"></div><div class="actions"><button class="btn primary" onclick="uploadSignedTravel('${tid}')">Save signed PDF</button><button class="btn line" onclick="openSignedTravel('${tid}')" ${t.signedFileName?'':'disabled'}>View saved signed PDF</button></div>${t.signedFileName?`<p class="hint">Stored file: ${esc(t.signedFileName)}. Signed files remain in this browser and are not included in the JSON backup.</p>`:''}`,null,false)}
-async function uploadSignedTravel(tid){const t=get(db.travels,tid),f=document.getElementById('signedTravelFile')?.files?.[0];if(!t||!f){toast('Select a PDF file first.',true);return}if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){toast('Only PDF files are supported.',true);return}if(f.size>10*1024*1024){toast('PDF must be 10 MB or smaller.',true);return}try{await templatePut({id:'signed-travel-'+tid,name:f.name,file:f,kind:'signed-travel',uploadedAt:new Date().toISOString()});t.signedFileName=f.name;t.signedUploadedAt=new Date().toISOString();save();travelHistory(tid);toast('Signed PDF saved with upload timestamp')}catch(err){toast('Unable to save PDF in this browser.',true)}}
+function changeTravelStatus(tid,status){let t=get(db.travels,tid);if(!t||!['For Approval','Approved','Completed','Cancelled'].includes(status))return;const previous=t.status;if(previous===status)return;if(status==='Approved'&&!confirm('Mark this travel order approved? This records a timestamp but does not replace an authorized signature.')){navigate('trips');return}let at=new Date().toISOString();t.status=status;t.statusHistory=t.statusHistory||[];t.statusHistory.push({from:previous,to:status,at,by:role});if(status==='Approved')t.approvedAt=at;if(status==='For Approval')t.approvedAt='';t.updatedAt=at;if(!save())return;navigate('trips');toast('Status changed to '+status+' at '+travelDateTime(at))}
+function travelHistory(tid){let t=get(db.travels,tid);if(!t)return;const events=t.statusHistory||[];modal('Travel order history and signed copy',`<p><b>${esc(t.person)}</b> • ${esc(t.destination)}</p><div class="notice">Created: ${travelDateTime(t.createdAt)}<br>Approved: ${travelDateTime(t.approvedAt)}<br>Signed PDF uploaded: ${travelDateTime(t.signedUploadedAt)}</div><h3>Supporting attachments</h3><div class="actions"><input type="file" id="abhTravelMoreFiles" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"><button class="btn sm soft" onclick="abhV8UploadMore('${tid}')">Upload attachments</button></div><div id="abhV8AttachmentList">${abhV8AttachmentList(t)}</div><h3>Change history</h3>${events.length?`<div class="table-wrap"><table><thead><tr><th>Time</th><th>Change</th><th>Entered by</th></tr></thead><tbody>${events.map(e=>`<tr><td>${travelDateTime(e.at)}</td><td>${esc(e.from)} → ${esc(e.to)}</td><td>${esc(e.by)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No status changes yet.</p>'}<hr><div class="field"><label>Upload signed travel order (PDF, maximum 10 MB)</label><input class="input" type="file" id="signedTravelFile" accept="application/pdf,.pdf"></div><div class="actions"><button class="btn primary" onclick="uploadSignedTravel('${tid}')">Save signed PDF</button><button class="btn line" onclick="openSignedTravel('${tid}')" ${t.signedFileName?'':'disabled'}>View saved signed PDF</button></div>${t.signedFileName?`<p class="hint">Stored file: ${esc(t.signedFileName)}. Signed files are included in full JSON backups.</p>`:''}`,null,false)}
+async function uploadSignedTravel(tid){const t=get(db.travels,tid),f=document.getElementById('signedTravelFile')?.files?.[0];if(!t||!f){toast('Select a PDF file first.',true);return}if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){toast('Only PDF files are supported.',true);return}if(f.size>10*1024*1024){toast('PDF must be 10 MB or smaller.',true);return}try{checkWorkspaceVersion();await templatePut({id:'signed-travel-'+tid,name:f.name,file:f,kind:'signed-travel',uploadedAt:new Date().toISOString()});t.signedFileName=f.name;t.signedUploadedAt=new Date().toISOString();if(!save())return;travelHistory(tid);toast('Signed PDF saved with upload timestamp')}catch(err){toast('Unable to save PDF in this browser.',true)}}
 async function openSignedTravel(tid){try{const dbi=await fileDb();const data=await new Promise((resolve,reject)=>{const tr=dbi.transaction('documents','readonly'),q=tr.objectStore('documents').get('signed-travel-'+tid);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});dbi.close();if(!data?.file){toast('Signed PDF not found in browser storage.',true);return}const blobUrl=URL.createObjectURL(data.file);const a=document.createElement('a');a.href=blobUrl;a.download=data.name||'signed-travel.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(blobUrl),60000)}catch(err){toast('Unable to read stored PDF.',true)}}
 
 function renderFinance(){let b=balances(),rows=b.map(f=>`<tr><td><b>${esc(f.name)}</b></td><td>${fmt(f.original)}</td><td>${f.adjustment<0?'-':''}${fmt(Math.abs(f.adjustment))}</td><td>${fmt(f.budget)}</td><td>${fmt(f.used)}</td><td style="color:${f.remaining<0?'var(--red)':'var(--green)'}"><b>${fmt(f.remaining)}</b></td><td>${acts('fund',f)}</td></tr>`).join('');let ex=db.expenses.filter(x=>matches(x.particulars,x.reference,fundOf(x.fundId))).map(x=>`<tr><td>${day(x.date)}</td><td>${esc(fundOf(x.fundId))}</td><td><b>${esc(x.particulars)}</b></td><td>${esc(x.reference)}</td><td>${fmt(x.amount)}</td><td>${acts('expense',x)}</td></tr>`).join('');let transfers=db.reprogramming.map(r=>`<tr><td>${day(r.date)}</td><td>${esc(fundOf(r.from))}</td><td>${esc(fundOf(r.to))}</td><td>${fmt(r.amount)}</td><td>${esc(r.reference)}</td><td>${acts('reprogram',r)}</td></tr>`).join('');return head('Financial monitoring','Track project fund classifications, expenditures, reprogramming, and remaining balances.',`${btnAdd('expense','Record expense')}<button class="btn line" onclick="downloadCSV('finance')">Export financial CSV</button>`)+`<div class="grid metrics">${metric('Approved base allocation',fmt(sum(db.funds,f=>f.original)),'Starting project funds')}${metric('Available allocation',fmt(sum(b,f=>f.budget)),'After internal transfers')}${metric('Total recorded expenses',fmt(sum(b,f=>f.used)),'All expense entries')}${metric('Unspent balance',fmt(sum(b,f=>f.remaining)),'By expense classification')}</div><div class="panel"><div class="flex-between"><h3>Fund classification and balances</h3>${btnAdd('fund','Add fund class')}</div>${tbl(['Expense class','Original','Net transfer','Current allocation','Expenses','Remaining','Actions'],rows)}</div><div class="panel"><div class="flex-between"><h3>Reprogramming history</h3>${btnAdd('reprogram','Record fund transfer')}</div>${tbl(['Date','From class','To class','Amount','Reference','Actions'],transfers)}</div><div class="panel"><h3>Recorded project expenses</h3><div class="toolbar">${search('Search expense records')}</div>${tbl(['Date','Expense class','Particulars','Reference','Amount','Actions'],ex)}</div><div class="notice warn">Internal fund transfers preserve the total project allocation. This tracker records proposed or approved transactions as entered. It does not independently validate budget authority, disbursement, liquidation, or official accounting balances.</div>`}
@@ -792,7 +866,7 @@ async function uploadTemplates(files){if(!files?.length)return;let n=0;for(const
 async function downloadTemplate(fileId){try{let f=await templateGet(fileId);if(!f||(f.officeKind&&!hasDocumentAccess(f.officeKind)))throw Error('File unavailable');let blob=f.blob;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){toast('Cannot download file: '+e.message,true)}}
 async function deleteTemplate(fileId){if(!confirm('Delete this uploaded form?'))return;const file=await templateGet(fileId);if(!file||file.officeKind)return;await templateDelete(fileId);loadTemplateList();toast('Form deleted')}
 
-function renderSettings(){let s=db.settings;return head('Workspace settings','Manage project details, payroll assumptions, and local records.')+`<div class="grid cols"><div class="panel"><h3>Project information</h3><form id="settingsForm" onsubmit="saveSettings(event)"><div class="form-grid">${['organization','project','program','office','projectCode','preparedBy','approvedBy'].map(k=>`<div class="field ${['organization','project','office'].includes(k)?'full':''}"><label>${({organization:'Institution',project:'Project name',program:'Program',office:'Implementing office',projectCode:'Project code',preparedBy:'Default prepared by',approvedBy:'Default approving officer'})[k]}</label><input class="input" name="${k}" value="${esc(s[k])}" required></div>`).join('')}<div class="field"><label>Project start</label><input class="input" type="date" name="start" value="${esc(s.start)}"></div><div class="field"><label>Project end</label><input class="input" type="date" name="end" value="${esc(s.end)}"></div><div class="field"><label>Standard time in</label><input class="input" type="time" name="dtrStart" value="${esc(s.dtrStart)}"></div><div class="field"><label>Work hours per day</label><input class="input" type="number" min="1" max="24" step=".5" name="workHours" value="${s.workHours}"></div></div><button class="btn primary" type="submit">Save settings</button></form></div><div><div class="panel"><h3>Backup and restore</h3><p class="hint">Export operational records as a JSON file. Import a previously exported backup to restore them. Uploaded document files are not included in the JSON backup.</p><div style="display:grid;gap:9px"><button class="btn line" onclick="exportBackup()">↓ Export full JSON backup</button><button class="btn line" onclick="document.getElementById('backupInput').click()">↑ Import JSON backup</button><input id="backupInput" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(this.files[0])"><button class="btn danger" onclick="resetDemo()">Review legacy records</button></div></div><div class="panel"><h3>Important limitations</h3><p class="footnote">Password 12345 is for demo access only. The user roles provide a demonstration of separate menus, not secure access control. Operational records are stored in browser localStorage, while uploaded forms use IndexedDB. Other computers do not share the records. Clearing browser site data removes the saved entries unless you have a backup. Avoid entering real employee personal information, actual payroll, or confidential financial details in this prototype.</p></div></div></div>`}
+function renderSettings(){let s=db.settings;return head('Workspace settings','Manage project details, payroll assumptions, and local records.')+`<div class="grid cols"><div class="panel"><h3>Project information</h3><form id="settingsForm" onsubmit="saveSettings(event)"><div class="form-grid">${['organization','project','program','office','projectCode','preparedBy','approvedBy'].map(k=>`<div class="field ${['organization','project','office'].includes(k)?'full':''}"><label>${({organization:'Institution',project:'Project name',program:'Program',office:'Implementing office',projectCode:'Project code',preparedBy:'Default prepared by',approvedBy:'Default approving officer'})[k]}</label><input class="input" name="${k}" value="${esc(s[k])}" required></div>`).join('')}<div class="field"><label>Project start</label><input class="input" type="date" name="start" value="${esc(s.start)}"></div><div class="field"><label>Project end</label><input class="input" type="date" name="end" value="${esc(s.end)}"></div><div class="field"><label>Standard time in</label><input class="input" type="time" name="dtrStart" value="${esc(s.dtrStart)}"></div><div class="field"><label>Work hours per day</label><input class="input" type="number" min="1" max="24" step=".5" name="workHours" value="${s.workHours}"></div></div><button class="btn primary" type="submit">Save settings</button></form></div><div><div class="panel"><h3>Backup and restore</h3><p class="hint">Export operational records as a JSON file. Import a previously exported backup to restore them. Full backups include uploaded documents. Keep the file private. Restoring updates matching document IDs and keeps unrelated files. Older records-only backups leave documents unchanged.</p><div style="display:grid;gap:9px"><button class="btn line" onclick="exportBackup()">↓ Export full JSON backup</button><button class="btn line" onclick="document.getElementById('backupInput').click()">↑ Import JSON backup</button><input id="backupInput" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(this.files[0]);this.value=''"><button class="btn danger" onclick="resetDemo()">Review legacy records</button></div></div><div class="panel"><h3>Important limitations</h3><p class="footnote">Password 12345 is for demo access only. The user roles provide a demonstration of separate menus, not secure access control. Operational records are stored in browser localStorage, while uploaded forms use IndexedDB. Other computers do not share the records. Clearing browser site data removes the saved entries unless you have a backup. Avoid entering real employee personal information, actual payroll, or confidential financial details in this prototype.</p></div></div></div>`}
 const configs={
  employee:{title:'Employee',collection:'employees',fields:[['name','Full name','text',1],['position','Position / designation','text',1],['monthly','Monthly basic pay (PHP)','number',1],['active','Employment status','select',1,['true:Active','false:Inactive']]]},
  attendance:{title:'DTR entry',collection:'attendance',fields:[['empId','Employee','employee',1],['date','Date','date',1],['status','Attendance status','select',1,['Present','Absent','Official Travel','Leave','Holiday']],['in','Time in','time'],['out','Time out','time'],['remarks','Remarks','textarea']]},
@@ -818,21 +892,113 @@ if(type==='reprogram'){if(out.from===out.to){toast('Select two different fund cl
 if(type==='expense'){let f=balances().find(b=>b.id===out.fundId),old=get(db.expenses,recordId);let available=(f?.remaining||0)+(old?.fundId===out.fundId?num(old.amount):0);if(out.amount>available){toast('Expense exceeds the available balance for the selected class.',true);return}}
 if(type==='fund'){let old=get(db.funds,recordId);if(old){let b=balances().find(x=>x.id===recordId);if(out.original+num(b?.adjustment)<num(b?.used)){toast('Allocation cannot fall below recorded expenditure.',true);return}}}
 if(type==='pr'&&!recordId){out.lines=[]}if(type==='ppmp'||type==='supply'){if(out.qty<0){toast('Quantity must not be negative.',true);return}}
-item(db[cfg.collection],out);if(type==='activity'&&page==='dashboard'&&out.date>=plannerMin)plannerSelected=out.date;closeModal();navigate(page);toast(cfg.title+' saved successfully')}
-function remove(type,recordId){let cfg=configs[type];if(!cfg)return;let obj=get(db[cfg.collection],recordId);if(!obj)return;if(type==='employee'&&db.attendance.some(a=>a.empId===recordId)){toast('Delete linked DTR records before deleting this employee.',true);return}if(type==='fund'&&(db.expenses.some(e=>e.fundId===recordId)||db.reprogramming.some(r=>r.to===recordId||r.from===recordId))){toast('This fund class has linked financial records.',true);return}if(!confirm('Delete this '+cfg.title.toLowerCase()+'? This action is not reversible unless you restore a backup.'))return;db[cfg.collection]=db[cfg.collection].filter(x=>x.id!==recordId);selectedItems.delete(recordId);save();navigate(page);toast('Record deleted')}
+if(!item(db[cfg.collection],out))return;if(type==='activity'&&page==='dashboard'&&out.date>=plannerMin)plannerSelected=out.date;closeModal();navigate(page);toast(cfg.title+' saved successfully')}
+function remove(type,recordId){let cfg=configs[type];if(!cfg)return;let obj=get(db[cfg.collection],recordId);if(!obj)return;if(type==='employee'&&db.attendance.some(a=>a.empId===recordId)){toast('Delete linked DTR records before deleting this employee.',true);return}if(type==='fund'&&(db.expenses.some(e=>e.fundId===recordId)||db.reprogramming.some(r=>r.to===recordId||r.from===recordId))){toast('This fund class has linked financial records.',true);return}if(!confirm('Delete this '+cfg.title.toLowerCase()+'? This action is not reversible unless you restore a backup.'))return;db[cfg.collection]=db[cfg.collection].filter(x=>x.id!==recordId);selectedItems.delete(recordId);if(!save())return;navigate(page);toast('Record deleted')}
 function stock(sid){let s=get(db.supplies,sid);if(!s)return;modal('Supplies stock movement',`<form id="recordForm" onsubmit="saveStock(event,'${sid}')"><p><b>${esc(s.item)}</b> • Current on hand: <b>${s.qty} ${esc(s.unit)}</b></p><div class="form-grid"><div class="field"><label>Movement</label><select name="type"><option value="Received">Stock received (+)</option><option value="Issued">Stock issued (−)</option></select></div><div class="field"><label>Quantity</label><input class="input" name="qty" type="number" min="1" step="1" required></div><div class="field"><label>Movement date</label><input class="input" name="date" type="date" value="${today()}" required></div><div class="field full"><label>Receipt / issuance reference</label><input class="input" name="notes" placeholder="RIS, delivery receipt, or other reference"></div></div></form>`,'Record movement')}
-function saveStock(e,sid){e.preventDefault();let s=get(db.supplies,sid),v=new FormData(e.target),qty=num(v.get('qty')),type=v.get('type');if(!Number.isInteger(qty)||qty<=0){toast('Enter a whole quantity greater than zero.',true);return}if(type==='Issued'&&qty>s.qty){toast('Not enough stock on hand.',true);return}s.qty+=type==='Received'?qty:-qty;db.movements.unshift({id:id(),supplyId:sid,date:v.get('date'),qty,type,notes:String(v.get('notes')||'')});save();closeModal();navigate(page);toast('Inventory updated')}
-function newPR(){let lines=db.ppmp.filter(p=>selectedItems.has(p.id));if(!lines.length){toast('Select at least one PPMP item first.',true);return}let p={id:id(),number:'PR-'+new Date().getFullYear()+'-'+String(db.prs.length+1).padStart(3,'0'),date:today(),purpose:'Procurement of project requirements',requester:db.settings.preparedBy,approver:db.settings.approvedBy,lines:lines.map(x=>({description:x.description,spec:x.spec,unit:x.unit,qty:x.qty,price:x.price,ppmpId:x.id}))};item(db.prs,p);selectedItems.clear();edit('pr',p.id);toast('Draft purchase request created. Review the details.')}
-function saveSettings(e){e.preventDefault();let d=new FormData(e.target);for(const k in db.settings){if(d.has(k))db.settings[k]=k==='workHours'?num(d.get(k)):String(d.get(k))}save();navigate('settings');toast('Project settings saved')}
-function exportBackup(){download('ABH_Backup_'+today()+'.json',JSON.stringify({schema:'abh-local-demo-v1',exportedAt:new Date().toISOString(),data:db},null,2),'application/json')}
-async function importBackup(file){if(!file)return;try{let v=JSON.parse(await file.text());if(v.schema!=='abh-local-demo-v1'||!v.data||!Array.isArray(v.data.employees)||!Array.isArray(v.data.expenses))throw new Error('Incompatible backup');validateWorkspaceBackup(v.data);if(!confirm('Restore this backup and replace current workspace records?'))return;db=v.data;for(const k of Object.keys(defaults)){if(db[k]===undefined)db[k]=structuredClone(defaults[k])}save();navigate('settings');toast('Backup restored')}catch(e){toast('Backup cannot be loaded: '+e.message,true)}}
+function saveStock(e,sid){e.preventDefault();let s=get(db.supplies,sid),v=new FormData(e.target),qty=num(v.get('qty')),type=v.get('type');if(!Number.isInteger(qty)||qty<=0){toast('Enter a whole quantity greater than zero.',true);return}if(type==='Issued'&&qty>s.qty){toast('Not enough stock on hand.',true);return}s.qty+=type==='Received'?qty:-qty;db.movements.unshift({id:id(),supplyId:sid,date:v.get('date'),qty,type,notes:String(v.get('notes')||'')});if(!save())return;closeModal();navigate(page);toast('Inventory updated')}
+function newPR(){let lines=db.ppmp.filter(p=>selectedItems.has(p.id));if(!lines.length){toast('Select at least one PPMP item first.',true);return}let p={id:id(),number:'PR-'+new Date().getFullYear()+'-'+String(db.prs.length+1).padStart(3,'0'),date:today(),purpose:'Procurement of project requirements',requester:db.settings.preparedBy,approver:db.settings.approvedBy,lines:lines.map(x=>({description:x.description,spec:x.spec,unit:x.unit,qty:x.qty,price:x.price,ppmpId:x.id}))};if(!item(db.prs,p))return;selectedItems.clear();edit('pr',p.id);toast('Draft purchase request created. Review the details.')}
+function saveSettings(e){e.preventDefault();let d=new FormData(e.target);for(const k in db.settings){if(d.has(k))db.settings[k]=k==='workHours'?num(d.get(k)):String(d.get(k))}if(!save())return;navigate('settings');toast('Project settings saved')}
+async function encodeBackupDocument(record){
+  const {blob,file,...metadata}=record;
+  const source=blob??file;
+  if(!(source instanceof Blob)||blob&&file)throw Error('Unreadable document: '+record.id);
+  const bytes=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result.slice(reader.result.indexOf(',')+1));
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(source);
+  });
+  return {metadata,field:blob?'blob':'file',type:source.type,size:source.size,bytes,
+    filename:source instanceof File?source.name:null,lastModified:source.lastModified};
+}
+function decodeBackupDocuments(documents){
+  if(!Array.isArray(documents))throw Error('Missing documents');
+  const ids=new Set();
+  return documents.map(({metadata,field,type,size,bytes,filename,lastModified})=>{
+    if(!metadata||typeof metadata.id!=='string'||!/^[a-zA-Z0-9_-]+$/.test(metadata.id)||ids.has(metadata.id)||
+       typeof metadata.name!=='string'||'blob' in metadata||'file' in metadata||
+       !['file','blob'].includes(field)||typeof type!=='string'||typeof bytes!=='string'||
+       (filename!==null&&typeof filename!=='string'))throw Error('Invalid or duplicate document');
+    ids.add(metadata.id);
+    const binary=atob(bytes);
+    if(binary.length!==size)throw Error('Incomplete document: '+metadata.id);
+    const data=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    const source=filename===null?new Blob([data],{type}):new File([data],filename,{type,lastModified});
+    return {...metadata,[field]:source};
+  });
+}
+async function exportBackup(){
+  if(!pageAllowed('settings'))return;
+  try{
+    if(workspaceLocked)throw Error('Workspace data is unreadable. Preserve the original browser data.');
+    const snapshot={schema:'abh-local-demo-v2',exportedAt:new Date().toISOString(),data:structuredClone(db),documents:[]};
+    for(const record of await templatesAll()){
+      if(record.officeKind&&!hasDocumentAccess(record.officeKind))throw Error('Full backup requires access to all documents');
+      snapshot.documents.push(await encodeBackupDocument(record));
+    }
+    download('ABH_Backup_'+today()+'.json',JSON.stringify(snapshot),'application/json');
+  }catch(e){toast('Backup could not be created: '+e.message,true)}
+}
+// Keep document writes provisional until the synchronous workspace save succeeds.
+async function restoreBackupData(data,documents){
+  if(!documents.length){persistWorkspace(data);return}
+  const connection=await fileDb();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=connection.transaction('documents','readwrite');
+      const store=tx.objectStore('documents');
+      let failure,previous,saved=false;
+      tx.oncomplete=()=>resolve();
+      tx.onabort=()=>{
+        try{if(saved)restoreWorkspaceSnapshot(previous)}
+        catch(error){reject(error);return}
+        reject(failure||tx.error||Error('Document restore cancelled'));
+      };
+      const existing=store.getAll();
+      existing.onsuccess=()=>{
+        try{
+          const byId=new Map(existing.result.map(item=>[item.id,item]));
+          let last;
+          for(const record of documents){
+            const current=byId.get(record.id);
+            if((current?.officeKind&&!hasDocumentAccess(current.officeKind,'edit'))||
+               (record.officeKind&&!hasDocumentAccess(record.officeKind,'edit')))throw Error('Document edit access required');
+            last=store.put(record);
+          }
+          last.onsuccess=()=>{
+            try{
+              previous=localStorage.getItem(KEY);
+              persistWorkspace(data);
+              saved=true;
+            }catch(error){failure=error;tx.abort()}
+          };
+        }catch(error){failure=error;tx.abort()}
+      };
+    });
+  }finally{connection.close()}
+}
+async function importBackup(file){
+  if(!file||!pageAllowed('settings'))return;
+  try{
+    const v=JSON.parse(await file.text());
+    if(!['abh-local-demo-v1','abh-local-demo-v2'].includes(v.schema)||!Array.isArray(v.data?.employees)||!Array.isArray(v.data?.expenses))throw Error('Incompatible backup');
+    validateWorkspaceBackup(v.data);
+    const data=validateWorkspace(v.data);
+    const documents=v.schema==='abh-local-demo-v2'?decodeBackupDocuments(v.documents):[];
+    if(!confirm('Replace current workspace records? '+(documents.length?'Restore '+documents.length+' documents, replacing matching IDs and retaining other files.':'Existing documents will remain unchanged.')))return;
+    await restoreBackupData(data,documents);
+    db=data;
+    navigate('settings');
+    toast('Backup restored');
+  }catch(e){toast('Backup cannot be loaded: '+e.message,true)}
+}
 function resetDemo(){openRecordReview()}
 function download(filename,data,mime='text/plain'){let blob=new Blob(['\ufeff',data],{type:mime+';charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function csvSafe(v){let t=String(v??'');if(typeof v==='string'&&/^[\s]*[=+@-]|^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'}function csv(rows){return rows.map(row=>row.map(csvSafe).join(',')).join('\r\n')}
 function downloadCSV(type){let rows,filename;if(type==='payroll'){rows=[['Period','Employee','Position','Monthly Basic','Absent Days','Official Travel Days','Late Minutes','Absence Deduction','Late Deduction','Estimated Payable'],...payrollRows().map(x=>[period,x.e.name,x.e.position,x.e.monthly,x.abs,x.ot,x.mins,round(x.dedA),round(x.dedL),round(x.net)])];filename='ABH_Payroll_'+period+'.csv'}else if(type==='finance'){rows=[['Date','Expense Class','Particulars','Reference','Amount','Remarks'],...db.expenses.map(x=>[x.date,fundOf(x.fundId),x.particulars,x.reference,x.amount,x.remarks])];filename='ABH_Expenses_'+today()+'.csv'}download(filename,csv(rows),'text/csv')}
 function parseCSV(text){let rows=[],row=[],cur='',inside=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(inside&&text[i+1]==='"'){cur+='"';i++}else inside=!inside}else if(c===','&&!inside){row.push(cur);cur=''}else if((c==='\n'||c==='\r')&&!inside){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);if(row.some(x=>x.trim()))rows.push(row);row=[];cur=''}else cur+=c}if(cur||row.length){row.push(cur);rows.push(row)}return rows}
 function openImport(type){modal('Import attendance CSV',`<div class="notice">Match employee names exactly with the employee register. Supported statuses: Present, Absent, Official Travel, Leave, Holiday. Existing employee/date pairs will be updated. Only CSV files are processed automatically in this demo.</div><div class="field"><label>Choose CSV file</label><input id="csvFile" class="input" type="file" accept=".csv,text/csv"></div><div class="flex-between"><p class="hint">Required columns: employee,date,status,time_in,time_out,remarks</p><button class="btn sm line" onclick="downloadDtrExample()">Download CSV template</button></div><div class="notice warn">Date format must be YYYY-MM-DD. Import will skip rows with unknown employee names or invalid dates.</div>`,null,false);document.querySelector('.modal-body').insertAdjacentHTML('beforeend','<div class="actions"><button class="btn line" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="importAttendance()">Import CSV</button></div>')}
-async function importAttendance(){let file=document.getElementById('csvFile').files[0];if(!file){toast('Choose a CSV file.',true);return}let parsed=parseCSV(await file.text());if(parsed.length<2){toast('CSV has no data rows.',true);return}let h=parsed[0].map(s=>s.trim().toLowerCase()),expected=['employee','date','status','time_in','time_out','remarks'];if(expected.some(k=>!h.includes(k))){toast('Missing required CSV columns.',true);return}let added=0,skipped=0;const statuses=['Present','Absent','Official Travel','Leave','Holiday'];for(const cells of parsed.slice(1)){let val=k=>String(cells[h.indexOf(k)]??'').trim();let em=db.employees.find(e=>e.name.toLowerCase()===val('employee').toLowerCase()),date=val('date'),status=val('status');if(!em||!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(Date.parse(date))||!statuses.includes(status)){skipped++;continue}if(status==='Present'&&!/^\d\d:\d\d$/.test(val('time_in'))){skipped++;continue}let obj=db.attendance.find(a=>a.empId===em.id&&a.date===date)||{id:id()};Object.assign(obj,{empId:em.id,date,status,in:val('time_in'),out:val('time_out'),remarks:val('remarks')});if(!db.attendance.includes(obj))db.attendance.push(obj);added++}save();closeModal();navigate('attendance');toast(added+' attendance rows imported, '+skipped+' skipped')}
+async function importAttendance(){let file=document.getElementById('csvFile').files[0];if(!file){toast('Choose a CSV file.',true);return}let parsed=parseCSV(await file.text());if(parsed.length<2){toast('CSV has no data rows.',true);return}let h=parsed[0].map(s=>s.trim().toLowerCase()),expected=['employee','date','status','time_in','time_out','remarks'];if(expected.some(k=>!h.includes(k))){toast('Missing required CSV columns.',true);return}let added=0,skipped=0;const statuses=['Present','Absent','Official Travel','Leave','Holiday'];for(const cells of parsed.slice(1)){let val=k=>String(cells[h.indexOf(k)]??'').trim();let em=db.employees.find(e=>e.name.toLowerCase()===val('employee').toLowerCase()),date=val('date'),status=val('status');if(!em||!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(Date.parse(date))||!statuses.includes(status)){skipped++;continue}if(status==='Present'&&!/^\d\d:\d\d$/.test(val('time_in'))){skipped++;continue}let obj=db.attendance.find(a=>a.empId===em.id&&a.date===date)||{id:id()};Object.assign(obj,{empId:em.id,date,status,in:val('time_in'),out:val('time_out'),remarks:val('remarks')});if(!db.attendance.includes(obj))db.attendance.push(obj);added++}if(!save())return;closeModal();navigate('attendance');toast(added+' attendance rows imported, '+skipped+' skipped')}
 function printProjectDocument(type,recordId){const s=db.settings,printHead=`<div class="print-head"><div>Republic of the Philippines</div><strong>${esc(s.organization)}</strong><div>${esc(s.office)}</div><div>${esc(s.program)} • ${esc(s.project)}</div></div>`;let content='';if(type==='payroll'){const data=payrollRows();content=`${printHead}<h1>PROJECT PERSONNEL PAYROLL</h1><h2>Period: ${esc(period)}</h2><p>Project code: ${esc(s.projectCode)}</p>${printTbl(['Employee / Position','Basic salary','Absent days','Official travel','Late (min)','Absence deduction','Late deduction','Estimated payable'],data.map(x=>[x.e.name+' / '+x.e.position,fmt(x.e.monthly),x.abs,x.ot,x.mins,fmt(x.dedA),fmt(x.dedL),fmt(x.net)]))}<p><b>Estimated payroll total: ${fmt(sum(data,x=>x.net))}</b></p><p>Working days: ${workDays(period)}. Subject to HR, accounting, and statutory verification.</p>${signatures()}`}
 else if(type==='dtr'){let entries=db.attendance.filter(a=>a.date.startsWith(period)).sort((a,b)=>a.date.localeCompare(b.date));content=`${printHead}<h1>DAILY TIME RECORD SUMMARY</h1><h2>Period: ${esc(period)}</h2>${printTbl(['Date','Employee','Status','Time in','Time out','Late minutes','Remarks'],entries.map(a=>[day(a.date),nameOf(a.empId),a.status,a.in||'—',a.out||'—',late(a),a.remarks]))}${signatures()}`}
 else if(type==='pr'){let r=get(db.prs,recordId);if(!r){toast('Purchase request not found',true);return}content=`${printHead}<h1>PURCHASE REQUEST</h1><div class="print-meta"><div><b>PR No.:</b> ${esc(r.number)}<br><b>Office / Project:</b> ${esc(s.project)}</div><div><b>Date:</b> ${day(r.date)}<br><b>Project code:</b> ${esc(s.projectCode)}</div></div>${printTbl(['Item No.','Unit','Item description / specification','Quantity','Estimated unit cost','Estimated total'],r.lines.map((l,i)=>[i+1,l.unit,l.description+' — '+l.spec,l.qty,fmt(l.price),fmt(l.qty*l.price)]))}<p style="text-align:right"><b>ESTIMATED TOTAL: ${fmt(sum(r.lines,l=>l.qty*l.price))}</b></p><p><b>Purpose:</b> ${esc(r.purpose)}</p><div class="sign"><div>Requested by:<br><br><br><b>${esc(r.requester)}</b><br>Signature over printed name</div><div>Approved by:<br><br><br><b>${esc(r.approver)}</b><br>Signature over printed name</div></div>`}
@@ -891,20 +1057,54 @@ content+=`<div class="panel"><div class="financial-filter-bar"><div class="field
 content+=`<div class="notice">Amount to Present at FR = Gross Amount when Paid = Yes and Waived = No. All other entries show ₱0.00. This is a working rule for the demo, not a verified government accounting rule. Confirm the treatment of obligations, waivers, and reporting periods with your project accountant.</div><div class="panel"><div class="flex-between"><h3>Fund classifications and reprogramming</h3><div class="actions">${btnAdd('fund','Add class')}${btnAdd('reprogram','Reprogram')}</div></div>${tbl(['Expense class','Original','Net reprogramming','Current budget','Tracked expenses','Remaining'],balances().map(f=>`<tr><td>${esc(f.name)}</td><td>${fmt(f.original)}</td><td>${fmt(f.adjustment)}</td><td>${fmt(f.budget)}</td><td>${fmt(f.used)}</td><td>${fmt(f.remaining)}</td></tr>`).join(''))}<div class="hint">These existing budget figures remain independent from the imported monitoring ledger to prevent double counting.</div></div>`;
 return content}
 function setLedgerFilter(k,v){ledgerFilters[k]=v;const holder=document.getElementById('fin-table-holder');if(holder)holder.innerHTML=finTable(finEntries());const summary=document.getElementById('fin-expense-summary');if(summary)summary.innerHTML=abhV7ExpenseBars(finEntries())}
-function finTable(entries){return `<div class="table-wrap fin-scroller"><table class="fin-table"><thead><tr>${finCols.map(h=>`<th>${esc(h)}</th>`).join('')}<th>Action</th></tr></thead><tbody>${entries.map(r=>`<tr><td>${day(r.date)}</td><td><b>${esc(r.particulars)}</b></td><td>${fmt(r.prAmount)}</td><td>${esc(r.trn)}</td><td>${esc(r.burs)}</td><td>${esc(r.duration)}</td><td>${esc(r.payee)}</td><td>${fmt(r.bursAmount)}</td><td>${esc(r.charging)}</td><td><select class="mini-select" onchange="updateFinStatus('${r.id}','obligated',this.value)"><option ${r.obligated==='No'?'selected':''}>No</option><option ${r.obligated==='Yes'?'selected':''}>Yes</option></select></td><td><select class="mini-select" onchange="updateFinStatus('${r.id}','waived',this.value)"><option ${r.waived==='No'?'selected':''}>No</option><option ${r.waived==='Yes'?'selected':''}>Yes</option></select></td><td>${day(r.checkDate)}</td><td>${esc(r.checkNo)}</td><td>${esc(r.dv)}</td><td>${fmt(r.gross)}</td><td><select class="mini-select ${r.paid==='Yes'?'paid-yes':'paid-no'}" onchange="updateFinStatus('${r.id}','paid',this.value)"><option ${r.paid==='No'?'selected':''}>No</option><option ${r.paid==='Yes'?'selected':''}>Yes</option></select></td><td><b>${fmt(finCalc(r))}</b></td><td>${esc(r.prNo)}</td><td><div class="actions"><button class="btn sm line" onclick="editFinRow('${r.id}')">Edit</button><button class="btn sm danger" onclick="deleteFinRow('${r.id}')">Delete</button></div></td></tr>`).join('')||`<tr><td colspan="19" class="empty">No transactions found. Add a record or import a CSV / XLSX file.</td></tr>`}</tbody></table></div><div class="hint" style="margin-top:10px">Showing ${entries.length} of ${db.financeLedger.length} records. Scroll horizontally to view all 18 official-style monitoring fields.</div>`}
-function updateFinStatus(id,key,val){let r=db.financeLedger.find(x=>x.id===id);if(!r)return;r[key]=val;r.updatedAt=new Date().toISOString();save();setLedgerFilter('search',ledgerFilters.search);toast('Transaction updated')}
+function finReviewOption(value){
+  return value==='Yes'||value==='No'?'':'<option value="" disabled selected>Review required</option>';
+}
+function finTable(entries){
+  const review=entries.filter(r=>['paid','waived','obligated'].some(k=>finReviewOption(r[k]))).length;
+  return `${review?`<div class="notice" role="status">Check payment, waiver or obligation status in ${review} displayed transaction(s) marked “Review required”. Existing totals remain unchanged until you correct the records.</div>`:''}<div class="table-wrap fin-scroller"><table class="fin-table"><thead><tr>${finCols.map(h=>`<th>${esc(h)}</th>`).join('')}<th>Action</th></tr></thead><tbody>${entries.map(r=>`<tr><td>${day(r.date)}</td><td><b>${esc(r.particulars)}</b></td><td>${fmt(r.prAmount)}</td><td>${esc(r.trn)}</td><td>${esc(r.burs)}</td><td>${esc(r.duration)}</td><td>${esc(r.payee)}</td><td>${fmt(r.bursAmount)}</td><td>${esc(r.charging)}</td><td><select class="mini-select" onchange="updateFinStatus('${r.id}','obligated',this.value)">${finReviewOption(r.obligated)}<option ${r.obligated==='No'?'selected':''}>No</option><option ${r.obligated==='Yes'?'selected':''}>Yes</option></select></td><td><select class="mini-select" onchange="updateFinStatus('${r.id}','waived',this.value)">${finReviewOption(r.waived)}<option ${r.waived==='No'?'selected':''}>No</option><option ${r.waived==='Yes'?'selected':''}>Yes</option></select></td><td>${day(r.checkDate)}</td><td>${esc(r.checkNo)}</td><td>${esc(r.dv)}</td><td>${fmt(r.gross)}</td><td><select class="mini-select ${r.paid==='Yes'?'paid-yes':'paid-no'}" onchange="updateFinStatus('${r.id}','paid',this.value)">${finReviewOption(r.paid)}<option ${r.paid==='No'?'selected':''}>No</option><option ${r.paid==='Yes'?'selected':''}>Yes</option></select></td><td><b>${fmt(finCalc(r))}</b></td><td>${esc(r.prNo)}</td><td><div class="actions"><button class="btn sm line" onclick="editFinRow('${r.id}')">Edit</button><button class="btn sm danger" onclick="deleteFinRow('${r.id}')">Delete</button></div></td></tr>`).join('')||`<tr><td colspan="19" class="empty">No transactions found. Add a record or import a CSV / XLSX file.</td></tr>`}</tbody></table></div><div class="hint" style="margin-top:10px">Showing ${entries.length} of ${db.financeLedger.length} records. Scroll horizontally to view all 18 official-style monitoring fields.</div>`}
+function updateFinStatus(id,key,val){let r=db.financeLedger.find(x=>x.id===id);if(!r)return;r[key]=val;r.updatedAt=new Date().toISOString();if(!save())return;setLedgerFilter('search',ledgerFilters.search);toast('Transaction updated')}
 function editFinRow(id){let r=db.financeLedger.find(x=>x.id===id)||{date:today(),obligated:'No',waived:'No',paid:'No'};let template=finK.filter(k=>k!=='frAmount').map((k)=>{let j=finK.indexOf(k),v=r[k]??'',type=['prAmount','bursAmount','gross'].includes(k)?'number':['date','checkDate'].includes(k)?'date':'text';if(k==='charging'){
   const charges=approvedExpenseClasses.flatMap(c=>[c.name,...c.sections.flatMap(section=>section.lines.map(line=>line[0]))]);
   return `<div class="field"><label for="ledgerBudgetCharge">${finCols[j]}</label><input id="ledgerBudgetCharge" class="input" name="charging" list="ledgerBudgetCharges" value="${esc(v)}"><datalist id="ledgerBudgetCharges">${charges.map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist></div>`;
-}if(['paid','waived','obligated'].includes(k))return `<div class="field"><label>${finCols[j]}</label><select name="${k}"><option ${v==='No'?'selected':''}>No</option><option ${v==='Yes'?'selected':''}>Yes</option></select></div>`;return `<div class="field"><label>${finCols[j]}</label><input class="input" name="${k}" type="${type}" ${type==='number'?'min="0" step="0.01"':''} value="${esc(v)}"></div>`}).join('');modal(id?'Edit financial transaction':'Add financial transaction',`<form id="recordForm" onsubmit="saveFinRow(event,'${id||''}')"><div class="form-grid">${template}</div><div class="notice">Amount to Present at FR is calculated automatically and is not entered manually.</div></form>`)}
-function saveFinRow(e,id){e.preventDefault();let fd=new FormData(e.target),old=db.financeLedger.find(x=>x.id===id),obj={...old,id:id||('fl-'+Math.random().toString(36).slice(2))};for(let key of finK.filter(x=>x!=='frAmount'))obj[key]=['prAmount','bursAmount','gross'].includes(key)?finNum(fd.get(key)):String(fd.get(key)||'').trim();obj.updatedAt=new Date().toISOString();if(old)Object.assign(old,obj);else db.financeLedger.unshift(obj);save();closeModal();navigate('finance');toast('Financial record saved')}
-function deleteFinRow(id){if(!confirm('Delete this monitoring transaction?'))return;db.financeLedger=db.financeLedger.filter(x=>x.id!==id);save();navigate('finance')}
+}if(['paid','waived','obligated'].includes(k))return `<div class="field"><label>${finCols[j]}</label><select required name="${k}">${finReviewOption(v)}<option ${v==='No'?'selected':''}>No</option><option ${v==='Yes'?'selected':''}>Yes</option></select></div>`;return `<div class="field"><label>${finCols[j]}</label><input class="input" name="${k}" type="${type}" ${type==='number'?'min="0" step="0.01"':''} value="${esc(v)}"></div>`}).join('');modal(id?'Edit financial transaction':'Add financial transaction',`<form id="recordForm" onsubmit="saveFinRow(event,'${id||''}')"><div class="form-grid">${template}</div><div class="notice">Amount to Present at FR is calculated automatically and is not entered manually.</div></form>`)}
+function saveFinRow(e,id){e.preventDefault();let fd=new FormData(e.target),old=db.financeLedger.find(x=>x.id===id),obj={...old,id:id||('fl-'+Math.random().toString(36).slice(2))};for(let key of finK.filter(x=>x!=='frAmount'))obj[key]=['prAmount','bursAmount','gross'].includes(key)?finNum(fd.get(key)):String(fd.get(key)||'').trim();obj.updatedAt=new Date().toISOString();if(old)Object.assign(old,obj);else db.financeLedger.unshift(obj);if(!save())return;closeModal();navigate('finance');toast('Financial record saved')}
+function deleteFinRow(id){if(!confirm('Delete this monitoring transaction?'))return;db.financeLedger=db.financeLedger.filter(x=>x.id!==id);if(!save())return;navigate('finance')}
 function exportLedger(){let rows=[finCols,...finEntries().map(r=>finK.map(k=>k==='frAmount'?finCalc(r):r[k]??''))];download('ABH_Financial_Monitoring_'+today()+'.csv',csv(rows),'text/csv')}
 function importFinRows(rows,mode){if(!rows.length){toast('No data rows found',true);return}let cols=rows[0].map(x=>String(x||'').trim().toLowerCase());let isStandard=cols.some(c=>c==='particulars')&&cols.some(c=>c==='paid?');let items=[];
 if(mode==='rci'){for(let rr of rows){let date=excelDate(rr[0]);if(!date)continue;let gross=finNum(rr[8]);if(!gross||!rr[5])continue;items.push({id:'fl-'+Math.random().toString(36).slice(2),date,particulars:String(rr[7]||''),payee:String(rr[5]||''),gross,checkNo:String(rr[1]||''),dv:String(rr[2]||''),burs:String(rr[3]||''),charging:String(rr[6]||''),checkDate:date,obligated:'No',waived:'No',paid:'No',source:'RCI import'});} }
-else if(isStandard){for(let rr of rows.slice(1)){if(rr.every(x=>!x))continue;let obj={id:'fl-'+Math.random().toString(36).slice(2)};for(let i=0;i<finK.length;i++){let j=cols.indexOf(finCols[i].toLowerCase());if(j>=0&&finK[i]!=='frAmount')obj[finK[i]]=rr[j]??''}for(let k of ['gross','prAmount','bursAmount'])obj[k]=finNum(obj[k]);for(let k of ['obligated','waived','paid'])obj[k]=obj[k]==='Yes'?'Yes':'No';items.push(obj)}}
+else if(isStandard){
+  const flags=['paid','waived','obligated'];
+  for(const key of flags){
+    const header=finCols[finK.indexOf(key)];
+    const count=cols.filter(c=>c===header.toLowerCase()).length;
+    if(count!==1 && !(key==='obligated' && !count)){
+      toast('Import cancelled. Include exactly one “'+header+'” column.',true);
+      return;
+    }
+  }
+  for(let i=1;i<rows.length;i++){
+    const rr=rows[i];
+    if(rr.every(x=>!String(x??'').trim()))continue;
+    const obj={id:'fl-'+Math.random().toString(36).slice(2),obligated:'No'};
+    finK.forEach((key,index)=>{
+      const j=cols.indexOf(finCols[index].toLowerCase());
+      if(j>=0 && key!=='frAmount')obj[key]=rr[j]??'';
+    });
+    for(const key of ['gross','prAmount','bursAmount'])obj[key]=finNum(obj[key]);
+    for(const key of flags){
+      const value=String(obj[key]).trim().toLowerCase();
+      if(value!=='yes' && value!=='no'){
+        toast('Import cancelled. Row '+(i+1)+' requires Yes or No for “'+finCols[finK.indexOf(key)]+'”.',true);
+        return;
+      }
+      obj[key]=value==='yes'?'Yes':'No';
+    }
+    items.push(obj);
+  }
+}
 else{toast('Unrecognized columns. Use Export CSV as your import template, or import the RCI worksheet.',true);return}
-if(!items.length){toast('No valid transactions detected.',true);return}if(!confirm('Import '+items.length+' records into the separate monitoring ledger? Existing records will remain. Imported RCI payment flags default to No and require verification.'))return;db.financeLedger.push(...items);save();navigate('finance');toast(items.length+' records imported')}
+if(!items.length){toast('No valid transactions detected.',true);return}if(!confirm('Import '+items.length+' records into the separate monitoring ledger? Existing records will remain. Imported RCI payment flags default to No and require verification.'))return;db.financeLedger.push(...items);if(!save())return;navigate('finance');toast(items.length+' records imported')}
 function excelDate(v){if(!v&&v!==0)return '';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return v;if(/^\d+(\.\d+)?$/.test(String(v))){let x=Number(v);if(x>30000&&x<80000)return new Date(Date.UTC(1899,11,30)+Math.floor(x)*86400000).toISOString().slice(0,10)}let d=new Date(v);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10)}
 async function importFinFile(file){if(!file)return;try{let ext=file.name.toLowerCase();if(ext.endsWith('.csv'))return importFinRows(parseCSV(await file.text()),'csv');if(ext.endsWith('.xlsx')){const buf=await file.arrayBuffer();let sheets=await xlsxExtractSheets(buf);let match=Object.keys(sheets).find(x=>/^rci$/i.test(x.trim()))||Object.keys(sheets).find(x=>/rci/i.test(x));if(!match)throw Error('No RCI worksheet found. Use a CSV in the exported table format.');return importFinRows(sheets[match],'rci')}throw Error('Choose CSV or XLSX')}catch(e){toast('Import error: '+e.message,true)}}
 async function unzipXlsx(buffer){let b=new DataView(buffer),u=new Uint8Array(buffer),end=-1;for(let i=u.length-22;i>=Math.max(0,u.length-65557);i--){if(b.getUint32(i,true)===0x06054b50){end=i;break}}if(end<0)throw Error('Invalid XLSX ZIP');let count=b.getUint16(end+10,true),offset=b.getUint32(end+16,true),files={};for(let x=0;x<count;x++){if(b.getUint32(offset,true)!==0x02014b50)break;let method=b.getUint16(offset+10,true),size=b.getUint32(offset+20,true),len=b.getUint16(offset+28,true),extra=b.getUint16(offset+30,true),comment=b.getUint16(offset+32,true),local=b.getUint32(offset+42,true),name=new TextDecoder().decode(u.slice(offset+46,offset+46+len));files[name]={method,size,local};offset+=46+len+extra+comment}async function get(name){let f=files[name];if(!f)throw Error('Missing '+name);let off=f.local;if(b.getUint32(off,true)!==0x04034b50)throw Error('Invalid entry');let st=off+30+b.getUint16(off+26,true)+b.getUint16(off+28,true);let bytes=u.slice(st,st+f.size);if(f.method===0)return new TextDecoder().decode(bytes);if(f.method!==8||!('DecompressionStream' in window))throw Error('Browser lacks XLSX decompression support');let stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new TextDecoder().decode(await new Response(stream).arrayBuffer())}return {get,files}}
@@ -1095,11 +1295,28 @@ function abhV7ExportPaid(){
 // V8: Travel-order supporting files, kept in local IndexedDB alongside signed PDFs.
 let abhV8PendingFiles=[];
 function abhV8StageFiles(files){let selected=Array.from(files||[]);let invalid=selected.find(f=>f.size>10*1024*1024);if(invalid){toast('Maximum file size is 10 MB: '+invalid.name,true);return}abhV8PendingFiles=selected;let target=document.getElementById('abhV8StagedFiles');if(target)target.textContent=selected.length?selected.map(f=>f.name).join(', '):'No new files selected';}
-async function abhV8SaveAttachments(tid){let t=db.travels.find(x=>x.id===tid);if(!t)return;let successes=0;for(let f of abhV8PendingFiles){try{let fileId='travel-attachment-'+tid+'-'+id();await templatePut({id:fileId,name:f.name,type:f.type||'application/octet-stream',size:f.size,date:today(),blob:f});(t.attachments||(t.attachments=[])).push({id:fileId,name:f.name,uploadedAt:new Date().toISOString()});successes++}catch(e){toast('File not saved: '+f.name,true)}}abhV8PendingFiles=[];save();if(successes){navigate('trips');toast(successes+' supporting document(s) attached to travel order.')}}
+async function abhV8SaveAttachments(tid){let t=db.travels.find(x=>x.id===tid);if(!t)return;try{checkWorkspaceVersion()}catch(e){toast(e.message,true);return}let successes=0;for(let f of abhV8PendingFiles){try{let fileId='travel-attachment-'+tid+'-'+id();await templatePut({id:fileId,name:f.name,type:f.type||'application/octet-stream',size:f.size,date:today(),blob:f});(t.attachments||(t.attachments=[])).push({id:fileId,name:f.name,uploadedAt:new Date().toISOString()});successes++}catch(e){toast('File not saved: '+f.name,true)}}abhV8PendingFiles=[];if(!save())return;if(successes){navigate('trips');toast(successes+' supporting document(s) attached to travel order.')}}
 function abhV8AttachmentList(t){return (t.attachments||[]).length?`<div class="travel-attachment-list">${t.attachments.map(a=>`<div class="travel-attachment-item"><span><b>${esc(a.name)}</b><small>${travelDateTime(a.uploadedAt)}</small></span><div class="actions"><button class="btn sm line" onclick="abhV8OpenAttachment('${a.id}')">View / download</button><button class="btn sm danger" onclick="abhV8DeleteAttachment('${t.id}','${a.id}')">Remove</button></div></div>`).join('')}</div>`:'<p class="hint">No supporting documents uploaded.</p>'}
 async function abhV8UploadMore(tid){let files=Array.from(document.getElementById('abhTravelMoreFiles')?.files||[]);if(!files.length){toast('Select one or more files first.',true);return}if(files.some(f=>f.size>10*1024*1024)){toast('Each attachment must be 10 MB or less.',true);return}abhV8PendingFiles=files;await abhV8SaveAttachments(tid);travelHistory(tid)}
 async function abhV8OpenAttachment(fileId){try{let item=await templateGet(fileId);if(!item)throw Error('File not found in browser storage');let blob=item.blob||item.file;let uri=URL.createObjectURL(blob);let a=document.createElement('a');a.href=uri;a.download=item.name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(uri),60000)}catch(e){toast('Unable to open attachment: '+e.message,true)}}
-async function abhV8DeleteAttachment(tid,fileId){if(!confirm('Remove this supporting document?'))return;try{await templateDelete(fileId);let t=db.travels.find(x=>x.id===tid);if(t){t.attachments=(t.attachments||[]).filter(a=>a.id!==fileId);save()}travelHistory(tid)}catch(e){toast('Unable to remove document: '+e.message,true)}}
+async function abhV8DeleteAttachment(tid,fileId){
+  if(!confirm('Remove this supporting document?'))return;
+  const travel=db.travels.find(row=>row.id===tid);
+  if(!travel)return;
+  const original=travel.attachments||[];
+  travel.attachments=original.filter(row=>row.id!==fileId);
+  if(!save())return;
+  try{await templateDelete(fileId)}
+  catch(error){
+    if(db.travels.includes(travel)){
+      travel.attachments=original;
+      if(!save())return;
+    }
+    toast('Unable to remove document: '+error.message,true);
+    return;
+  }
+  travelHistory(tid);
+}
 const reportSubmissionPeriods=['Year 1 Semi-Annual','Year 1 Annual','Year 2 Semi-Annual','Year 2 Annual','Extension'];
 let correspondenceDirection='Incoming';
 let submissionPeriod=0;
@@ -1232,7 +1449,7 @@ function savePersonnelRecord(event,recordId,key,destination){
   if(record.staffId)record.staffName=get(db.personnelProfiles||[],record.staffId)?.name||get(entries,recordId)?.staffName||'';
   const updated=[record,...entries.filter(entry=>entry.id!==record.id)];
   try{
-    localStorage.setItem(KEY,JSON.stringify({...db,[key]:updated}));
+    persistWorkspace({...db,[key]:updated});
     db[key]=updated;
     closeModal();
     navigate(destination);
@@ -1566,7 +1783,18 @@ function profileDisplayName(account){
 
 const demoProfilePassword='12345';
 const sharedPortalSession='abh-demo-portal-session-v1';
-function demoAdminAccount(accounts){let account=Object.values(accounts).find(a=>a.role==='super');if(!account){account={profileId:id(),name:'admin',role:'super'};initializePersonnelDemo();db.personnelProfiles=[{id:account.profileId,name:'admin',category:'Project Leader',position:'Super Administrator',duties:'Local demo workspace access.'},...db.personnelProfiles]}if(!account.revision){account={...account,revision:id()};accounts[account.profileId]=account;localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(profileAccountsKey,JSON.stringify(accounts))}return account}
+function saveProfileWorkspace(accounts){
+  const original=workspaceRaw;
+  try{
+    persistWorkspace(db);
+    try{localStorage.setItem(profileAccountsKey,JSON.stringify(accounts))}
+    catch(error){restoreWorkspaceSnapshot(original);throw error}
+  }catch(error){
+    if(!workspaceLocked)db=readWorkspace(original);
+    throw error;
+  }
+}
+function demoAdminAccount(accounts){let account=Object.values(accounts).find(a=>a.role==='super');if(!account){account={profileId:id(),name:'admin',role:'super'};initializePersonnelDemo();db.personnelProfiles=[{id:account.profileId,name:'admin',category:'Project Leader',position:'Super Administrator',duties:'Local demo workspace access.'},...db.personnelProfiles]}if(!account.revision){account={...account,revision:id()};accounts[account.profileId]=account;saveProfileWorkspace(accounts)}return account}
 function startDemoAdmin(){const account=demoAdminAccount(profileAccounts());sessionStorage.setItem(profileSessionKey,JSON.stringify({profileId:account.profileId,revision:account.revision,demo:true}));sessionStorage.setItem(sharedPortalSession,'admin');signedInProfile=account.profileId;role=account.role;start()}
 
 function availableDemoProfiles(accounts){
@@ -1616,8 +1844,7 @@ function signInProfile(event){
     if(!accounts[account.profileId]?.revision){
       account={...account,revision:id()};
       accounts[account.profileId]=account;
-      localStorage.setItem(KEY,JSON.stringify(db));
-      localStorage.setItem(profileAccountsKey,JSON.stringify(accounts));
+      saveProfileWorkspace(accounts);
     }
     signedInProfile=account.profileId;
     role=account.role;
@@ -1670,13 +1897,21 @@ function validateWorkspaceBackup(data){if(!data||typeof data!=='object'||Array.i
 function abhCurrentFRRows(entries){const groups=new Map(), lines=new Map(), buckets=new Map();for(const cls of approvedExpenseClasses){groups.set(cls.name,cls);for(const key of [cls.name,...cls.aliases])lines.set(budgetChargeKey(key),cls.name+' / Unspecified line item');for(const section of cls.sections)for(const [name,y1,y2,...aliases] of section.lines){const key=cls.name+' / '+section.name+' / '+name;for(const alias of [name,...aliases]){const normalized=budgetChargeKey(alias);if(!lines.has(normalized))lines.set(normalized,key);else if(lines.get(normalized)!==key)lines.set(normalized,null);}}}for(const r of entries){const label=lines.get(budgetChargeKey(r.charging))||'Unmapped or ambiguous charge / '+(r.charging||'No charging');const b=buckets.get(label)||{ob:0,dis:0};b.ob+=r.obligated==='Yes'?finNum(r.bursAmount||r.gross):0;b.dis+=finCalc(r);buckets.set(label,b);}const cell=(label,b,cls='')=>`<tr class="${cls}"><td>${esc(label)}</td>${Array.from({length:6},()=>'<td class="amt">—</td>').join('')}<td class="amt">${officialMoney(b.ob)}</td><td class="amt">${officialMoney(b.dis)}</td><td class="amt">—</td><td class="amt">—</td></tr>`;const total={ob:0,dis:0};const rows=[...buckets].sort(([a],[b])=>a.localeCompare(b)).map(([label,b])=>{total.ob+=b.ob;total.dis+=b.dis;return cell(label,b)});return rows.join('')+cell('TOTAL • ledger entries for selected period',total,'summary-row')}
 function legacyCandidates(){const out=[];for(const k of ['activity','financeLedger','staffActivityLog'])for(const record of db[k]||[]){if(record.sample===true||String(record.id).startsWith('rci-source-'))out.push({k,id:record.id,label:record.title||record.particulars||record.activity||record.id});}return out;}
 function openRecordReview(){if(!pageAllowed('settings'))return;const rows=legacyCandidates();modal('Review legacy sample records',`<p>Only explicitly sample-tagged records and historical RCI example IDs are listed. Existing personnel, attendance, attachments and unmarked records are not removed automatically.</p>${rows.length?`<form id="recordForm" onsubmit="removeReviewedSamples(event)">${rows.map((r,i)=>`<label class="review-item"><input type="checkbox" name="sample" value="${i}"><span><b>${esc(r.label)}</b><small>${esc(r.k)}</small></span></label>`).join('')}</form>`:'<div class="empty">No flagged records found.</div>'}<div class="notice warn">Export a backup before removing selected records. The original source file is unchanged.</div><button class="btn line" onclick="exportBackup()">Export backup</button>`, 'Remove selected',rows.length>0);}
-function removeReviewedSamples(event){event.preventDefault();if(!pageAllowed('settings'))return;const current=legacyCandidates();const chosen=new FormData(event.target).getAll('sample').map(i=>current[Number(i)]).filter(Boolean);if(!chosen.length){toast('Select records to remove.',true);return}if(!confirm('Remove '+chosen.length+' selected example records?'))return;const next=structuredClone(db);for(const r of chosen)next[r.k]=next[r.k].filter(x=>x.id!==r.id);try{localStorage.setItem(KEY,JSON.stringify(next));db=next;closeModal();navigate('settings');toast('Selected examples removed.')}catch(e){toast('Cleanup failed. Existing records were kept.',true)}}
+function removeReviewedSamples(event){event.preventDefault();if(!pageAllowed('settings'))return;const current=legacyCandidates();const chosen=new FormData(event.target).getAll('sample').map(i=>current[Number(i)]).filter(Boolean);if(!chosen.length){toast('Select records to remove.',true);return}if(!confirm('Remove '+chosen.length+' selected example records?'))return;const next=structuredClone(db);for(const r of chosen)next[r.k]=next[r.k].filter(x=>x.id!==r.id);try{persistWorkspace(next);db=next;closeModal();navigate('settings');toast('Selected examples removed.')}catch(e){toast('Cleanup failed. Existing records were kept.',true)}}
 function openModuleSearch(){if(!workspaceSignedIn)return;modal('Find a module',`<label for="moduleSearchInput">Search workspace</label><input class="input" id="moduleSearchInput" placeholder="e.g. payroll, travel, finance" autocomplete="off"><div id="moduleSearchResults" class="module-search-results"></div>`,null,false);const input=document.getElementById('moduleSearchInput');const render=()=>{const rows=pages.filter(([key,title])=>pageAllowed(key)&&title.toLowerCase().includes(input.value.trim().toLowerCase()));document.getElementById('moduleSearchResults').innerHTML=rows.map(([key,title])=>`<button class="btn line module-result" onclick="closeModal();navigate('${key}')">${abhIcon(key)}<span>${esc(title)}</span>${abhIcon('arrow')}</button>`).join('')||'<div class="empty">No matching modules.</div>'};input.addEventListener('input',render);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.querySelector('.module-result')?.click()}});render();input.focus()}
 let abhModalFocus=null;const originalModal=modal,originalCloseModal=closeModal;modal=function(...args){if(!document.querySelector('.modal-layer'))abhModalFocus=document.activeElement;originalModal(...args);const dialog=document.querySelector('.modal');if(dialog){dialog.tabIndex=-1;dialog.focus({preventScroll:true})}};closeModal=function(){originalCloseModal();if(abhModalFocus?.isConnected)abhModalFocus.focus({preventScroll:true});abhModalFocus=null};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&workspaceSignedIn){e.preventDefault();openModuleSearch();return}const dialog=document.querySelector('.modal');if(!dialog)return;if(e.key==='Escape'){e.preventDefault();closeModal();return}if(e.key==='Tab'){const focusable=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],summary,[tabindex="0"]')].filter(x=>x.getClientRects().length);if(!focusable.length){e.preventDefault();return}if(e.shiftKey&&(document.activeElement===focusable[0]||!focusable.includes(document.activeElement))){e.preventDefault();focusable.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0].focus()}}});
 function enhanceAbhUI(root=document){root.querySelectorAll('[data-abh-icon]:not([data-abh-done])').forEach(el=>{el.innerHTML=abhIcon(el.dataset.abhIcon);el.dataset.abhDone='1'});root.querySelectorAll('button.btn:not([data-abh-decorated])').forEach(el=>{el.dataset.abhDecorated='1';if(el.querySelector('svg')||el.closest('#printArea,#reportPrintRoot'))return;const t=el.textContent.trim();const name=/^(\+|＋|Add\b|New\b|Create\b)/i.test(t)?'plus':/^Edit\b/i.test(t)?'edit':/^Delete\b|^Remove\b/i.test(t)?'trash':/^Print\b/i.test(t)?'print':/^(↓|Download\b|Export\b)/i.test(t)?'download':/^View\b/i.test(t)?'eye':null;if(name){const text=t.replace(/^[＋+↓]\s*/,'');el.textContent=text;el.insertAdjacentHTML('afterbegin',abhIcon(name))}});root.querySelectorAll('input[placeholder]:not([aria-label])').forEach(el=>{if(!el.labels?.length)el.setAttribute('aria-label',el.placeholder)});root.querySelectorAll('.table-wrap:not([tabindex])').forEach(el=>{el.tabIndex=0;el.setAttribute('role','region');el.setAttribute('aria-label','Scrollable records table')});const pw=document.querySelector('#profileLoginControls input[type=password]:not([data-password-ready])');if(pw){pw.dataset.passwordReady='1';const wrap=document.createElement('span');wrap.className='password-wrap';pw.before(wrap);wrap.append(pw);const btn=document.createElement('button');btn.type='button';btn.className='password-toggle';btn.setAttribute('aria-label','Show password');btn.innerHTML=abhIcon('eye');btn.onclick=()=>{const show=pw.type==='password';pw.type=show?'text':'password';btn.setAttribute('aria-label',show?'Hide password':'Show password')};wrap.append(btn)}}
 let abhUIQueued=false;new MutationObserver(()=>{if(!abhUIQueued){abhUIQueued=true;requestAnimationFrame(()=>{abhUIQueued=false;enhanceAbhUI()})}}).observe(document.body,{childList:true,subtree:true});enhanceAbhUI();
 
-restoreProfileSession();
+if(document.querySelector('meta[name="raise-auth"]'))sessionStorage.setItem(sharedPortalSession,'admin');
+if(workspaceLocked){
+  const recovery=document.getElementById('downloadUnreadWorkspace');
+  if(recovery)recovery.hidden=sessionStorage.getItem(sharedPortalSession)!=='admin';
+  const home=document.createElement('a');
+  home.href='index.html';
+  home.textContent='Return to portal home to sign in or sign out';
+  document.getElementById('loginScreen').replaceChildren(home);
+}else restoreProfileSession();
 window.addEventListener('pageshow',event=>{if(event.persisted&&workspaceSignedIn&&!sessionStorage.getItem(profileSessionKey))logout()});
 </script></body></html>
