@@ -61,3 +61,22 @@ class NavigationTests(unittest.TestCase):
         toggle.press("Enter")
         expect(active).to_have_text("Project Activities")
         expect(active).to_be_focused()
+
+    def test_direct_team_sign_in(self):
+        for role, width in [('admin', 390), ('technical', 1440)]:
+            with self.subTest(role=role):
+                self.page.set_viewport_size({'width': width, 'height': 844})
+                self.page.goto(self.origin + '/?logout=1')
+                self.fill_login('/?team=1')
+                expect(self.page.locator('#open-team')).to_be_checked()
+                self.page.click('#open-' + role)
+                expect(self.page.locator('#teamStatus')).to_have_text('Sign in to Supabase')
+                expect(self.page.locator('#teamLogin input[type=email]')).to_be_in_viewport()
+                expect(self.page.locator('#teamLogin button')).to_be_visible()
+
+    def test_missing_team_script_has_visible_error(self):
+        self.page.route("**/team-calendar.js*", lambda route: route.abort())
+        self.fill_login("/")
+        self.page.click("#open-admin")
+        expect(self.page.locator("#teamCalendar")).to_contain_text("could not load")
+        expect(self.page.locator("#topTitle")).to_have_text("Dashboard")

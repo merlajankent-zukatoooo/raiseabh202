@@ -54,6 +54,9 @@ main{grid-template-columns:1fr 1fr}.signin{width:84%}.cover{padding:32px}h1{font
 main{display:block}.cover{padding:22px 6%;min-height:240px}.land{width:70%;left:auto;height:100%;mask-image:linear-gradient(90deg,transparent,#000 62%)}.brand{font-size:15px;gap:8px}.brand svg{width:32px}
 h1{font-size:clamp(32px,7.8vw,46px);margin:25px 0 12px;text-shadow:0 1px 8px #103f35}.campus{font-size:12px;text-shadow:0 1px 4px #103f35}.place{display:none}.signin{width:min(88%,460px);padding:32px 0}h2{font-size:38px;margin-top:12px}#signin-subtitle{margin:8px 0 20px;font-size:14px}.input{margin-bottom:15px}input{height:46px}.portal-buttons button{padding:14px}.note{margin-top:22px}
 }
+.team-option{display:flex;align-items:center;gap:10px;cursor:pointer;padding:8px 0}
+#open-team{width:18px;height:18px;accent-color:#125641;flex:none}
+#open-team:focus-visible{outline:3px solid #ce902a;outline-offset:3px}
 </style></head>
 <body>
 <main>
@@ -114,6 +117,7 @@ h1{font-size:clamp(32px,7.8vw,46px);margin:25px 0 12px;text-shadow:0 1px 8px #10
 <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
 <button type="button" id="reveal" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><line x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
 </fieldset>
+<label class="team-option"><input type="checkbox" id="open-team">Open Supabase sign-in after choosing a portal</label>
 <div class="portal-buttons" role="group" aria-label="Choose a portal">
 <button type="submit" value="admin" id="open-admin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V4h14v17M9 8h1m4 0h1m-6 4h1m4 0h1m-5 9v-5h4v5"/></svg>Administrative<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
 <button type="submit" value="technical" id="open-technical"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m5 7H2"/></svg>Project Technical<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
@@ -142,6 +146,8 @@ function showPassword(visible){
 }
 reveal.addEventListener('click',()=>showPassword(form.elements.password.type==='password'));
 form.addEventListener('reset',()=>showPassword(false));
+const openTeam=document.getElementById('open-team');
+openTeam.checked=params.get('team')==='1';
 // Native Enter submission uses the first submit button.
 if(params.get('portal')==='technical'){
   form.querySelector('.portal-buttons').prepend(document.getElementById('open-technical'));
@@ -177,6 +183,7 @@ form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(form.inert)return;
   err.textContent='';
+  const teamQuery=openTeam.checked?'?team=1':'';
   const target=e.submitter?.value||params.get('portal');
   try{
     if(!active){
@@ -188,7 +195,7 @@ form.addEventListener('submit',async e=>{
       sessionStorage.setItem(key,'admin');
       form.reset();
     }
-    location.assign(target==='technical'?'technical.html':'index%20(4).html');
+    location.assign((target==='technical'?'technical.html':'index%20(4).html')+teamQuery);
   }catch(e){err.textContent=e.message}
   finally{form.inert=false;if(err.textContent)form.elements.password.focus()}
 });

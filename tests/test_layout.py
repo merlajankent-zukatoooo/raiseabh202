@@ -149,7 +149,7 @@ class LayoutTests(unittest.TestCase):
             p = self.login(1440, role)
             p.wait_for_selector("#teamCalendar", state="attached")
             p.wait_for_load_state("load")
-            p.route("**/supabase-config.js", lambda route: route.fulfill(
+            p.route("**/supabase-config.js*", lambda route: route.fulfill(
                 content_type="text/javascript",
                 body="window.abhSupabase={url:'https://abcdefghijklmnopqrst.supabase.co',publishableKey:'sb_publishable_test'}"))
             def api(route):

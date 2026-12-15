@@ -24,8 +24,20 @@
   };
 
   host.innerHTML = `
+    <style>
+      #teamCalendar summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;list-style:none}
+      #teamCalendar summary::-webkit-details-marker{display:none}
+      #teamCalendar summary:focus-visible{outline:3px solid #915900;outline-offset:3px}
+      #teamStatus{background:#125641;color:white;border-radius:9px;padding:10px 14px;overflow-wrap:anywhere}
+      #teamStatus:after{content:" ▾"}
+      #teamCalendar details[open] #teamStatus:after{content:" ▴"}
+      #teamLogin label{display:grid;gap:4px;flex:1 1 200px;min-width:0}
+      #teamLogin input{width:100%;min-width:0;background:white;color:#103f35;padding:10px;border-radius:8px;border:1px solid #94ada1;font-size:16px}
+      #teamLogin button{min-height:43px}
+    </style>
     <details style="padding:12px 3%;background:#edf5ef;color:#103f35;font-size:14px">
-      <summary style="cursor:pointer;font-weight:650">Team calendar · <span id="teamStatus" role="status">Sign in to Supabase</span></summary>
+      <summary style="cursor:pointer;font-weight:650"><span>Team calendar</span><span id="teamStatus" role="status">Sign in to Supabase</span></summary>
+      <p id="teamHint">Use your Supabase team email and password here. The demo login only opens the portal.</p>
       <form id="teamLogin" method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px">
         <label>Team email<input class="input" type="email" autocomplete="username" required></label>
         <label>Team password<input class="input" type="password" autocomplete="current-password" required></label>
@@ -44,6 +56,7 @@
   function display() {
     // Inline display overrides older portal form styles.
     ui('Login').style.display = session ? 'none' : 'flex';
+    ui('Hint').hidden = !!session;
     ui('Actions').hidden = !session;
     ui('Share').disabled = busy || syncing || !session?.verified || session.otherDevice;
     ui('Remove').disabled = busy || !version;
@@ -202,11 +215,12 @@
   ui('Remove').onclick = ()=>update('remove');
   ui('Exit').onclick = () => {
     if (session) request('/auth/v1/logout?scope=local','POST',{}).catch(()=>{});
-    reset('Disconnected');
+    reset('Sign in to Supabase');
   };
   window.abhTeamRows = () => remote;
   window.addEventListener('abh-saved',()=>{if(syncing)setTimeout(()=>update('refresh'),250)});
   window.addEventListener('abh-logout',()=>ui('Exit').click());
   window.addEventListener('pagehide',()=>reset('Sign in to Supabase'));
+  if (new URLSearchParams(location.search).get('team')==='1') host.querySelector('details').open=true;
   display();
 })();
