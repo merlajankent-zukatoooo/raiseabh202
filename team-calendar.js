@@ -1,17 +1,73 @@
-// Each page keeps its own short-lived team session in memory. A demo login
+// Both portals reuse one short-lived access token in this browser tab. A demo login
 // alone cannot read or publish anything on Supabase.
 (() => {
   'use strict';
   const config = window.abhSupabase;
   const host = document.getElementById('teamCalendar');
-  if (!host || !config?.url || !config.publishableKey) return;
+  if (!config?.url || !config.publishableKey) return;
   if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(config.url) ||
       !/^sb_publishable_[\w-]+$/.test(config.publishableKey)) {
-    host.textContent = 'Check Supabase public configuration.';
+    if (host) host.textContent = 'Check Supabase public configuration.';
+    return;
+  }
+
+  const base = config.url.replace(/\/$/, '');
+  const sessionKey = 'abh-team:'+base;
+  function readSession() {
+    const data = JSON.parse(sessionStorage.getItem(sessionKey)||'null');
+    if (data && data.expires_at*1000>Date.now()+5000) return data;
+    sessionStorage.removeItem(sessionKey);
+    return null;
+  }
+  async function api(path,method='GET',body,token) {
+    const headers = {apikey: config.publishableKey, 'Content-Type':'application/json'};
+    if (token) headers.Authorization = 'Bearer '+token;
+    if (method!=='GET' && path.startsWith('/rest/')) headers.Prefer = 'return=representation';
+    let response;
+    try {
+      response = await fetch(base+path,{
+        method,headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',
+        redirect:'error',signal:AbortSignal.timeout(15000),keepalive:path.startsWith('/auth/v1/logout')
+      });
+    } catch {
+      throw Error('Cannot reach Supabase. Check your connection and whether the project is paused.');
+    }
+    if (!response.ok) {
+      const detail = await response.json().catch(()=>({}));
+      if (response.status===429) throw Error('Too many attempts. Wait a few minutes and try again.');
+      if (detail.error_code==='email_not_confirmed') throw Error('Confirm your team email before signing in.');
+      if (detail.error_code==='invalid_credentials' || response.status===400 && path.startsWith('/auth/'))
+        throw Error('Check your team email and password. The account must exist in Supabase Authentication.');
+      if (response.status===401 && !token) throw Error('Supabase rejected the project key. Check the site configuration.');
+      if (response.status===401) throw Object.assign(Error('Session expired. Sign in again.'),{expired:true});
+      if (response.status===404 || detail.code==='PGRST205') throw Error('Team calendar tables missing. Run supabase/setup.sql in the project SQL editor.');
+      if (response.status===409) throw Error('Schedule already exists. Refresh before sharing.');
+      throw Error('Supabase request failed ('+response.status+'). Check database permissions and membership.');
+    }
+    return response.status===204 || path.startsWith('/auth/v1/logout') ? null : response.json();
+  }
+  async function signIn(email,password) {
+    const data=await api('/auth/v1/token?grant_type=password','POST',{email,password});
+    if (!data?.user?.id || !data.access_token) throw Error('Supabase did not return a session.');
+    const members=await api('/rest/v1/abh_members?select=user_id','GET',undefined,data.access_token);
+    if (!members.some(m=>m.user_id===data.user.id))
+      throw Error('Email verified, but this account is missing from abh_members. Ask the project owner to approve it.');
+    return {access_token:data.access_token,user:{id:data.user.id},
+      expires_at:data.expires_at || Math.floor(Date.now()/1000)+(data.expires_in||3600)};
+  }
+  function remember(data) {
+    sessionStorage.setItem(sessionKey,JSON.stringify(data));
+  }
+  function disconnect() {
+    const data=readSession();
+    sessionStorage.removeItem(sessionKey);
+    if (data) api('/auth/v1/logout?scope=local','POST',{},data.access_token).catch(()=>{});
+  }
+  if (!host) {
+    window.abhTeamAuth={disconnect,login:async(email,password)=>remember(await signIn(email,password))};
     return;
   }
   const portal = host.dataset.portal;
-  const base = config.url.replace(/\/$/, '');
   const endpoint = '/rest/v1/abh_schedules';
   const types = ['Event','Deadline','Travel','Activity','Follow-up','Output'];
   let session, syncing = false, busy = false, version, lastSent, timer, previous = '';
@@ -77,22 +133,17 @@
     if (previouslyVisible) refreshLinkedSchedule();
   }
   async function request(path, method='GET', body, auth=session) {
-    const headers = {apikey: config.publishableKey, 'Content-Type':'application/json'};
-    if (auth) headers.Authorization = 'Bearer ' + auth.access_token;
-    if (method !== 'GET') headers.Prefer = 'return=representation';
-    const response = await fetch(base+path, {
-      method, headers, body:JSON.stringify(body), credentials:'omit',
-      cache:'no-store', redirect:'error', signal:AbortSignal.timeout(15000)
-    });
-    if (auth && session !== auth) throw Error('Disconnected.');
-    if (response.status === 401) {
-      reset('Session expired. Sign in again.');
-      throw Error('Sign in again.');
+    try {
+      const result=await api(path,method,body,auth.access_token);
+      if (session!==auth) throw Error('Disconnected.');
+      return result;
+    } catch(error) {
+      if (error.expired && auth===session) {
+        sessionStorage.removeItem(sessionKey);
+        reset(error.message);
+      }
+      throw error;
     }
-    if (!response.ok) throw Error(path.startsWith('/auth/') ? 'Team sign-in failed.' :
-      response.status === 409 ? 'Schedule already exists. Refresh before sharing.' :
-      'Supabase request failed. Check project setup and membership.');
-    return response.status === 204 ? null : response.json();
   }
   // Explicit field allowlist for both incoming records and outgoing schedules.
   function scheduleRow(row) {
@@ -153,6 +204,7 @@
       }
       const member = await request('/rest/v1/abh_members?select=user_id');
       if (!member.some(m=>m.user_id===active.user.id)) {
+        disconnect();
         reset('This account has no project membership.');
         return;
       }
@@ -199,10 +251,11 @@
     const attempt = generation;
     const [email,password] = ui('Login').querySelectorAll('input');
     try {
-      const data = await request('/auth/v1/token?grant_type=password','POST',{email:email.value.trim(),password:password.value});
+      status('Connecting…');
+      const data = await signIn(email.value.trim(),password.value);
       if (attempt!==generation) return;
-      if (!data?.user?.id || !data.access_token) throw Error('Sign-in failed.');
-      session = {access_token:data.access_token,user:data.user};
+      remember(data);
+      session=data;
       ui('Login').reset();
       timer = setInterval(()=>update('refresh'),30000);
     } catch(error) {
@@ -214,13 +267,23 @@
   ui('Refresh').onclick = ()=>update('refresh');
   ui('Remove').onclick = ()=>update('remove');
   ui('Exit').onclick = () => {
-    if (session) request('/auth/v1/logout?scope=local','POST',{}).catch(()=>{});
+    disconnect();
     reset('Sign in to Supabase');
   };
   window.abhTeamRows = () => remote;
   window.addEventListener('abh-saved',()=>{if(syncing)setTimeout(()=>update('refresh'),250)});
   window.addEventListener('abh-logout',()=>ui('Exit').click());
   window.addEventListener('pagehide',()=>reset('Sign in to Supabase'));
-  if (new URLSearchParams(location.search).get('team')==='1') host.querySelector('details').open=true;
+  function reconnect() {
+    if(session || !sessionStorage.getItem('abh-demo-portal-session-v1'))return;
+    session=readSession();
+    if (!session) return;
+    status('Connecting…');
+    timer=setInterval(()=>update('refresh'),30000);
+    update('refresh');
+  }
+  window.addEventListener('pageshow',event=>{if(event.persisted)reconnect()});
+  reconnect();
+  if (!session && new URLSearchParams(location.search).get('team')==='1') host.querySelector('details').open=true;
   display();
 })();

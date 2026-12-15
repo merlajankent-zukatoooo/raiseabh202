@@ -146,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"authenticated": active})
         if path == "/":
             path = "/index.html"
-        if active and path in ("/supabase-config.js", "/team-calendar.js"):
+        if path in ("/supabase-config.js", "/team-calendar.js"):
             asset = ROOT / path[1:]
             if asset.is_file() and not asset.is_symlink():
                 return self.reply(200, asset.read_bytes(), javascript=True)

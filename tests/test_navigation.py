@@ -80,3 +80,38 @@ class NavigationTests(unittest.TestCase):
         self.page.click("#open-admin")
         expect(self.page.locator("#teamCalendar")).to_contain_text("could not load")
         expect(self.page.locator("#topTitle")).to_have_text("Dashboard")
+
+    def test_one_team_login_for_both_portals(self):
+        page = self.page
+        logins = []
+        def api(route):
+            request = route.request
+            headers = {"Access-Control-Allow-Origin": self.origin,
+                       "Access-Control-Allow-Methods": "GET,POST",
+                       "Access-Control-Allow-Headers": "apikey,authorization,content-type"}
+            if request.method == 'OPTIONS':
+                route.fulfill(status=204,headers=headers)
+                return
+            if '/auth/v1/token' in request.url:
+                logins.append(request.url)
+                data = {"user":{"id":"member"}, "access_token":"test", "refresh_token":"never-save"}
+            elif 'abh_members' in request.url:
+                data = [{"user_id":"member"}]
+            else:
+                data = []
+            route.fulfill(json=data,headers=headers)
+        page.route("https://*.supabase.co/**", api)
+        page.goto(self.origin)
+        page.fill('#username', 'member@example.org')
+        page.fill('#password', 'test-password')
+        page.click('#open-admin')
+        expect(page.locator('#teamStatus')).to_contain_text('Viewing')
+        page.locator('#appShell a[href="technical.html"]').click()
+        expect(page.locator('#teamStatus')).to_contain_text('Viewing')
+        page.reload()
+        expect(page.locator('#teamStatus')).to_contain_text('Viewing')
+        self.assertEqual(len(logins), 1)
+        self.assertNotIn('never-save',page.evaluate('JSON.stringify(sessionStorage)'))
+        page.get_by_role('link',name='Sign out').click()
+        expect(page.locator('#username')).to_be_visible()
+        self.assertNotIn('abh-team:',page.evaluate('JSON.stringify(sessionStorage)'))
